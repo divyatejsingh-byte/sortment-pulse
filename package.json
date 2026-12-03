@@ -26,6 +26,7 @@
     "test:security": "tsx scripts/test-security.ts",
     "test:signals": "tsx scripts/test-hiring-signals.ts",
     "test:parts": "tsx scripts/test-email-parts.ts",
+    "test:contacts": "tsx scripts/test-contacts.ts",
     "docs:check": "node scripts/check-docs.js"
   },
   "dependencies": {

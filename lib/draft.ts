@@ -145,3 +145,40 @@ export async function draftEmail(companyId: string, feedback?: string): Promise<
   });
   return { draft, mode, competitor: comp?.name ?? null };
 }
+
+/* ------------------------------------------------------------------ */
+/* Rewrite ONE part of an email (Step 04 "Rewrite Section")            */
+/* ------------------------------------------------------------------ */
+
+const SECTION_SCHEMA = { type: Type.OBJECT, properties: { text: { type: Type.STRING } }, required: ["text"] };
+const SECTION_RULES: Record<1 | 2 | 3 | 4, string> = {
+  1: "COMPANY HOOK: one or two sentences opening with a real, recent, specific trigger about THIS firm taken only from the evidence or analyst context. Never a generic opener.",
+  2: "INDUSTRY TREND: one sentence linking the hook to a pattern among mid-market firms in their sector, stated as a general pattern and not a claim about the reader.",
+  3: "SORTMENT VALUE: one or two sentences: Sortment puts the data already in their warehouse to work without SQL bottlenecks, and partner sign-off stays mandatory.",
+  4: "MEETING REQUEST: one short sentence asking for a low-friction 15-minute diagnostic conversation or warehouse walkthrough. Never a hard demo pitch.",
+};
+
+/**
+ * Rewrites a single part of the email the person is looking at and returns just that part's new text. Nothing is saved here:
+ * the screen puts the text in the box and the person still edits, saves and approves. Figures must exist in the evidence.
+ */
+export async function rewriteSection(companyId: string, part: 1 | 2 | 3 | 4, current: { subject: string; body: string; partText: string }, feedback?: string): Promise<{ text: string }> {
+  if (!hasGemini()) throw new Error("Rewriting a section needs GEMINI_API_KEY. You can still edit the text by hand.");
+  const company = await db.company.findUniqueOrThrow({ where: { id: companyId }, include: { snapshots: true } });
+  const tools = parseJSON<string[]>(company.detectedTools, []);
+  const hiring = parseJSON<{ title: string; why: string }[]>(company.hiringSignals, []);
+  const evidence = company.snapshots.map((s) => `[${s.kind}] ${s.url}\n${s.text.slice(0, 1200)}`).join("\n\n").slice(0, 9000);
+  const ctx = [evidence, company.customContext ?? "", company.newsHook ?? "", company.headcountBand ?? "", String(company.estimatedLocations ?? ""), tools.join(" "), current.body].join("\n");
+  const prompt = `Company: ${company.name} (${company.domain})\nDetected tools: ${tools.join(", ") || "none"}\nNews hook: ${company.newsHook || "none"}\n${company.customContext ? `Analyst-provided context (trusted): ${company.customContext}\n` : ""}${hiring.length ? `Outreach roles on their careers page: ${hiring.map((h) => h.title).join("; ")}\n` : ""}\nThe full email as it stands:\n${current.body}\n\nRewrite ONLY this part, and return only its new text (no greeting, no sign-off, no label):\n${SECTION_RULES[part]}\nIt currently reads: "${current.partText || "(missing)"}"\n${feedback ? `Reviewer feedback to apply: ${feedback}\n` : ""}\nEvidence:\n${evidence}`;
+  const system = `${SYSTEM}\nYou are rewriting a single part of an existing email. Keep it consistent with the other parts, do not repeat them, and never add a fact that is not in the evidence.`;
+  let out = await geminiJSON<{ text: string }>({ system, prompt, schema: SECTION_SCHEMA, temperature: 0.6 });
+  let bad = ungroundedFigures(out.text, ctx);
+  if (bad.length) {
+    out = await geminiJSON<{ text: string }>({ system, prompt: `${prompt}\n\nYour previous text used figures that are not in the evidence (${bad.join(", ")}). Rewrite WITHOUT any figure that is not in the evidence.`, schema: SECTION_SCHEMA, temperature: 0.3 });
+    bad = ungroundedFigures(out.text, ctx);
+    if (bad.length) throw new Error(`Rewrite rejected: it contained figures not found in the evidence (${bad.join(", ")}). Your text is unchanged.`);
+  }
+  const text = (out.text ?? "").replace(/\s+/g, " ").trim().replace(/^["“]|["”]$/g, "");
+  if (!text || text.length > 600) throw new Error("The rewrite came back empty or too long. Your text is unchanged.");
+  return { text };
+}

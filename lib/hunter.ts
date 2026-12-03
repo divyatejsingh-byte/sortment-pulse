@@ -225,3 +225,17 @@ export async function enrichCompany(companyId: string, opts: { force?: boolean }
   if (!saved) notes.push("No decision-maker contacts found");
   return { contacts: saved, mode: mock ? "mock" : hunterMode(), skipped: false, notes };
 }
+
+/**
+ * Check one address a person typed in or uploaded. Needs a live Hunter key and spends one credit (within the daily cap); a repeat of an address
+ * we already verified is free. Without a live key nothing is checked and the address stays "unknown", so it cannot be sent to: no result is ever invented.
+ */
+export async function verifyTypedEmail(email: string, domain: string): Promise<{ status: Verification; score: number; checked: boolean; note?: string }> {
+  if (hunterMode() !== "live") return { status: "unknown", score: 0, checked: false, note: "Not checked: there is no live Hunter key, so sending to this address stays off." };
+  try {
+    const r = await verify(email, domain, false);
+    return { status: r.status, score: r.score, checked: true, note: r.cached ? "Already checked before (no credit used)." : undefined };
+  } catch (e) {
+    return { status: "unknown", score: 0, checked: false, note: `Could not check it just now: ${(e as Error).message.slice(0, 120)}` };
+  }
+}
