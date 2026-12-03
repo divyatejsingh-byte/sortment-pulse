@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import TagInput, { TogglePills } from "./TagInput";
+import IndustryFitTip from "./IndustryFitTip";
 import IcpChat from "./IcpChat";
 import MarketSizingCard from "./MarketSizingCard";
 import { sectorsFromIndustries, type SizingInput } from "@/lib/us-market-sizing";
@@ -200,7 +201,7 @@ export default function ConfigTab({ onRequalified, onSaved, setToast }: { onRequ
           <p className="mt-1 text-sm text-slate-600">Click to switch an option on or off. Highlighted ones are part of your audience.</p>
           <div className="mt-5">
             <p className="text-sm font-medium text-ink">Industries you want to reach</p>
-            <div className="mt-2"><TogglePills options={industryOptions} value={industryLabels} onChange={setIndustries} ariaLabel="Industries you want to reach" /></div>
+            <div className="mt-2"><TogglePills options={industryOptions} value={industryLabels} onChange={setIndustries} ariaLabel="Industries you want to reach" after={(o) => <IndustryFitTip label={o} />} /></div>
           </div>
           <div className="mt-6">
             <p className="text-sm font-medium text-ink">Tools that suggest scattered client data</p>

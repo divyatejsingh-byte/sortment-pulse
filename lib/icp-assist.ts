@@ -40,6 +40,10 @@ export interface AssistResult {
   warnings: string[];
   source: "gemini" | "fallback";
   notice?: string;
+  /** Written fit reasons for suggested industries we hold no curated text for (Gemini-written, shown as an estimate). Keyed by the suggested label. */
+  rationales?: Record<string, { data: string; team: string; governance: string }>;
+  /** Result of mapping the industries to Census SUSB / NAICS groups, for the live trace detail. */
+  census?: { mapped: number; unmapped: string[] };
 }
 export interface ChatTurn { role: "user" | "assistant"; text: string }
 

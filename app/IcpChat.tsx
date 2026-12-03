@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import IndustryFitTip from "./IndustryFitTip";
+import LiveFeed, { useTrace } from "./LiveFeed";
 import type { IcpCriteria } from "../config/icp-rules";
 import type { AssistResult, ChatTurn, ProposedChange } from "../lib/icp-assist";
 
@@ -43,17 +45,21 @@ export default function IcpChat({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [used, setUsed] = useState<Set<string>>(new Set());
+  const [trace, setTrace] = useState<string | null>(null); // id of the request in flight (or the last one): its real stages are polled from the backend
+  const events = useTrace("icp", trace, busy);
 
   async function send(override?: string) {
     const message = (override ?? text).trim();
     if (!message || busy) return;
+    const traceId = `icp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    setTrace(traceId);
     setBusy(true);
     setError("");
     try {
       const r = await fetch("/api/icp-config/assist", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message, history, current: { criteria, industries } }),
+        body: JSON.stringify({ message, history, current: { criteria, industries }, trace: traceId }),
       });
       const data = await r.json();
       if (!r.ok) { setError(data.error || "Something went wrong. Try again."); return; }
@@ -96,7 +102,7 @@ export default function IcpChat({
         className="mt-4 w-full rounded-2xl border px-4 py-3 text-[15px] shadow-card"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={() => send()} disabled={busy || !text.trim()} className="btn-accent px-5 py-2 text-sm">{busy ? "Reading…" : result || history.length ? "Send" : "Suggest audience rules"}</button>
+        <button type="button" onClick={() => send()} disabled={busy || !text.trim()} className="btn-accent px-5 py-2 text-sm">{busy ? "Working on it…" : result || history.length ? "Send" : "Suggest audience rules"}</button>
         <span className="text-xs text-slate-500">Nothing is saved until you press &ldquo;Save my audience rules&rdquo; below.</span>
       </div>
 
@@ -110,6 +116,8 @@ export default function IcpChat({
           ))}
         </div>
       </div>
+
+      {trace && (busy || events.length > 0) && <div className="mt-5"><LiveFeed events={events} active={busy} title="What we are doing for your request" /></div>}
 
       {error && <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
 
@@ -168,7 +176,7 @@ export default function IcpChat({
                 {chips.map((c) => (
                   <div key={c.id} className="flex items-center justify-between gap-3 rounded-2xl border bg-surface p-4 shadow-card">
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-medium text-ink">{c.label}</div>
+                      <div className="flex items-center gap-1.5 text-sm font-medium text-ink"><span className="truncate">{c.label}</span>{c.kind === "Industry" && <IndustryFitTip label={c.label} ai={result?.rationales?.[c.label]} />}</div>
                       <div className="text-xs text-slate-500">{c.kind === "Industry" ? "An industry to reach" : "A word to search for"}</div>
                     </div>
                     <button

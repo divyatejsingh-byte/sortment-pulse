@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 function Check() {
   return (
@@ -16,7 +16,7 @@ function Plus() {
  * A row of toggle pills. Picked ones are tinted in the step colour with a check; the rest are plain with a plus.
  * `options` is everything that can be picked, `value` is what is picked now.
  */
-export function TogglePills({ options, value, onChange, ariaLabel }: { options: string[]; value: string[]; onChange: (v: string[]) => void; ariaLabel: string }) {
+export function TogglePills({ options, value, onChange, ariaLabel, after }: { options: string[]; value: string[]; onChange: (v: string[]) => void; ariaLabel: string; after?: (option: string) => ReactNode }) {
   const have = new Set(value.map((v) => v.toLowerCase()));
   const toggle = (o: string) => {
     if (have.has(o.toLowerCase())) onChange(value.filter((v) => v.toLowerCase() !== o.toLowerCase()));
@@ -26,7 +26,7 @@ export function TogglePills({ options, value, onChange, ariaLabel }: { options: 
     <div role="group" aria-label={ariaLabel} className="flex flex-wrap gap-2">
       {options.map((o) => {
         const on = have.has(o.toLowerCase());
-        return (
+        const pill = (
           <button
             key={o}
             type="button"
@@ -38,6 +38,8 @@ export function TogglePills({ options, value, onChange, ariaLabel }: { options: 
             {o}
           </button>
         );
+        // An optional (i) sits beside the pill (not inside the button) so the chip itself stays clean.
+        return after ? <span key={o} className="inline-flex items-center gap-1">{pill}{after(o)}</span> : pill;
       })}
     </div>
   );

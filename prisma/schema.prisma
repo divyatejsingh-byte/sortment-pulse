@@ -32,6 +32,8 @@ model Company {
   revenueBasis       String? // stated | estimated | unknown
   hasDataWarehouse   String? // yes | not_detected (highlight only; never an elimination criterion)
   dataWarehouseNote  String? // evidence, e.g. "Snowflake, dbt (careers page)"
+  hiringSignals      String? // JSON: outreach-role openings [{title,kind,why,url,source}] found on the careers page (marketing outreach, lifecycle, email/SMS, growth, market research)
+  outreachQueued     Boolean    @default(false) // human picked this company in Step 03 to work on in Step 04 (Direct Outreach)
   stage              String     @default("scraped") // funnel stage: scraped | qualified | contacted | converted
   qualifiedAt        DateTime?
   contactedAt        DateTime?
@@ -433,4 +435,21 @@ model ChannelPartner {
   @@index([runId])
   @@index([scanState, createdAt])
   @@map("channel_partners")
+}
+
+// ---- Live progress trace: real stage events written by the backend while a job runs, polled by the UI (Step 01 / 03 / 06) ----
+model StageLog {
+  id        String   @id @default(cuid())
+  scope     String // icp | discover | partners
+  key       String // request id, discovery run id or domain: groups the events of one job
+  stage     String // stable stage id, e.g. "gemini_search"
+  label     String // plain-English sentence shown to the user
+  status    String // running | done | failed | skipped
+  detail    String? // what actually happened (counts, domain, error), never secrets
+  ms        Int? // how long the stage took, when finished
+  createdAt DateTime @default(now())
+
+  @@index([scope, key, createdAt])
+  @@index([createdAt])
+  @@map("stage_log")
 }

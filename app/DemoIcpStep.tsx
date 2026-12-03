@@ -5,6 +5,7 @@ import { applyDemoIcp, hasFilters, parseDemoIcp, type DemoFilters, EMPTY_FILTERS
 import { DEFAULT_CRITERIA } from "../config/icp-rules";
 import type { SizingInput } from "@/lib/us-market-sizing";
 import MarketSizingCard from "./MarketSizingCard";
+import IndustryFitTip from "./IndustryFitTip";
 
 const STARTERS = [
   "Firms with 15+ offices",
@@ -83,7 +84,7 @@ export default function DemoIcpStep({ all, filters, onFilters }: { all: Company[
       <section className="section grid gap-6 md:grid-cols-2">
         <div className="card p-5">
           <h3 className="text-[14.5px]">Industry</h3>
-          <div className="mt-3 flex flex-wrap gap-2"><span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-medium text-white">✓ Legal</span></div>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5"><span className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-1.5 text-[13px] font-medium text-white">✓ Legal</span><IndustryFitTip label="Legal Services" /></div>
           <h3 className="mt-5 text-[14.5px]">Tools they use <span className="font-normal text-slate-500">(named in public sources)</span></h3>
           <div className="mt-3 flex flex-wrap gap-2">
             {knownTools.map((t) => {
