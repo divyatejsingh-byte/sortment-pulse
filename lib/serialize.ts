@@ -1,6 +1,7 @@
 import { db, parseJSON } from "./db";
 import { reconcileStages } from "./funnel";
 import type { Prisma } from "@prisma/client";
+import { parseHiringSignals } from "./hiring-signals";
 
 export async function listCompanies(where?: Prisma.CompanyWhereInput) {
   await reconcileStages();
@@ -40,6 +41,8 @@ export async function listCompanies(where?: Prisma.CompanyWhereInput) {
     source: c.source,
     customContext: c.customContext,
     manuallyQualified: c.manuallyQualified,
+    hiringSignals: parseHiringSignals(c.hiringSignals),
+    outreachQueued: c.outreachQueued,
     painSignals: parseJSON<string[]>(c.painSignals, []),
     hunterEnrichedAt: c.hunterEnrichedAt,
     rejected: c.rejected,

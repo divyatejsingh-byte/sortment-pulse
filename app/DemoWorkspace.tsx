@@ -30,7 +30,8 @@ const NOOP = async () => {};
 export default function DemoWorkspace({ step, setStep, onMode, me, onSignOut }: { step: StepId; setStep: (s: StepId) => void; onMode: (m: Mode) => void; me: string | null; onSignOut: () => void }) {
   const all = useMemo(() => buildDemoCompanies(), []);
   const [filters, setFilters] = useState<DemoFilters>(EMPTY_FILTERS);
-  const companies = useMemo<Company[]>(() => applyDemoIcp(all, filters).kept, [all, filters]);
+  const [queuedIds, setQueuedIds] = useState<Set<string>>(new Set()); // Step 03 shortlist: browser memory only, never saved
+  const companies = useMemo<Company[]>(() => applyDemoIcp(all, filters).kept.map((c) => ({ ...c, outreachQueued: queuedIds.has(c.id) })), [all, filters, queuedIds]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; err?: boolean } | null>(null);
   const [focus, setFocus] = useState<{ kind: "event" | "partner"; name: string } | null>(null);
@@ -55,7 +56,8 @@ export default function DemoWorkspace({ step, setStep, onMode, me, onSignOut }: 
           {step === "market" && <DemoMarketStep companies={companies} allFirms={all} filters={filters} />}
           {step === "pipeline" && (
             <PipelineStep companies={companies} demo busy={null} actions={{ runPipeline: NOOP, addToQueue: NOOP, runBatch: NOOP, stepBatch: NOOP, add: NOOP }}
-              onDraft={toOutreach} onEvent={toEvents} onPartner={toPartners} onMark={async () => true} onChanged={NOOP} setToast={setToast} onOpenSettings={() => setStep("icp")} />
+              onDraft={toOutreach} onEvent={toEvents} onPartner={toPartners} onMark={async () => true} onChanged={NOOP} setToast={setToast} onOpenSettings={() => setStep("icp")}
+              onShortlist={(ids, on) => setQueuedIds((s) => { const n = new Set(s); for (const id of ids) { if (on) n.add(id); else n.delete(id); } return n; })} onGoOutreach={() => setStep("outreach")} />
           )}
           {step === "outreach" && (
             <OutreachStep companies={companies} selectedId={selectedId} onSelect={setSelectedId} demo post={OFFLINE} call={OFFLINE} reload={NOOP} setToast={setToast} competitorNames={[]} onGoPipeline={() => setStep("pipeline")} />

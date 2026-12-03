@@ -10,6 +10,8 @@ export interface Funnel {
   bySource: { key: string; label: string; counts: number[] }[];
 }
 
+import type { HiringSignal } from "./hiring-signals";
+
 /** One citable source behind a claim in an email (demo records carry their own). */
 export interface DemoSource { kind: string; title: string; url: string; quote: string }
 /** A recent, quotable trigger about the firm (office opening, lateral hire, merger...). */
@@ -25,6 +27,10 @@ export interface Company {
   grounded: Record<string, { quote: string; sources: { title: string; uri: string }[] }> | null;
   hasDataWarehouse: string | null; dataWarehouseNote: string | null;
   source: string; customContext: string | null; manuallyQualified: boolean;
+  /** Marketing outreach / lifecycle / email-SMS / growth / market-research openings read from the careers page. Empty when none were seen. */
+  hiringSignals?: HiringSignal[];
+  /** The person picked this company in Step 03 to work on in Step 04. */
+  outreachQueued?: boolean;
   sectorKey: string | null;
   stage: string; conversionNote: string | null; estimatedDealValue: number | null; contactedAt: string | null; convertedAt: string | null;
   snapshots: { id: string; url: string; kind: string; scrapedAt: string; locationCount: number | null; openRoles: number | null; excerpt: string }[];

@@ -56,7 +56,7 @@ export const PILLARS: { id: string; name: string; ask: string }[] = [
   { id: "multi_location", name: "Several offices", ask: "Does it run more than one office?" },
   { id: "lean_marketing", name: "Small marketing team", ask: "Is its marketing team small, so it needs help?" },
   { id: "legacy_tool_detected", name: "Uses tools you connect to", ask: "Does it use tools that keep client data in separate places?" },
-  { id: "growth_or_ma_signal", name: "Growing right now", ask: "Is it opening offices, merging or hiring?" },
+  { id: "growth_or_ma_signal", name: "Growing right now", ask: "Is it opening offices, merging, or hiring for outreach, lifecycle, email/SMS, growth or research roles?" },
 ];
 export type PillarState = "full" | "partial" | "none";
 export const pillarState = (points: number, max: number): PillarState => (points >= max ? "full" : points > 0 ? "partial" : "none");

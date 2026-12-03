@@ -152,7 +152,7 @@ export const DEFAULT_ICP: IcpRules = {
       name: "Growth or M&A signal",
       description: "Recent acquisition, private-equity backing or expansion.",
       weight: 10,
-      evaluation_hint: "Full points for a recent acquisition, PE backing or roll-up. About 60% for expansion (new offices, big hiring). Zero if no signal.",
+      evaluation_hint: "Full points for a recent acquisition, PE backing or roll-up. About 60% for expansion (new offices, or open roles in marketing outreach, lifecycle, email/SMS, growth or market research). Zero if no signal.",
     },
   ],
   disqualifiers: [

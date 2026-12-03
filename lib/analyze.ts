@@ -10,6 +10,7 @@ import { groundedFirmographics, groundedSnapshotText, GroundedFirmo } from "./fi
 import { resolveCompanyName } from "./brand";
 import { strictMode } from "./strict";
 import { reconcileStages } from "./funnel";
+import { extractHiringSignals } from "./hiring-signals";
 import { detectHq, detectTools, detectWarehouse, estimateLocations, parseEmployees, parseRevenueM } from "./signals";
 import { Facts, MetricResult, Qualification } from "./types";
 
@@ -451,6 +452,8 @@ export async function analyzeCompany(companyId: string, opts: { reuseFacts?: boo
       shortlistStatus: q.shortlist_status,
       rationale: q.qualification_rationale,
       scoreBreakdown: JSON.stringify(q.score_breakdown),
+      // Outreach-role openings read straight from the saved careers page (no AI, no network), so re-scoring refreshes them too.
+      hiringSignals: JSON.stringify(extractHiringSignals(company.snapshots)),
       analyzedAt: new Date(),
     },
   });

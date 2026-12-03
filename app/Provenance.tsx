@@ -52,7 +52,7 @@ export function SourceBadge({ kind, source, url, note, compact }: { kind: Proven
   return (
     <span className="inline-flex items-center gap-1 align-middle">
       <span className={`pill ${verified ? "pill-ok" : "pill-warn"} !px-2 !py-px !text-[10.5px] whitespace-nowrap`}>
-        {verified ? "Verified source" : "AI-synthesized estimate"}{compact ? "" : <span className="font-normal"> · {source}</span>}
+        {compact ? (verified ? "Verified" : "AI estimate") : verified ? "Verified source" : "AI-synthesized estimate"}{compact ? "" : <span className="font-normal"> · {source}</span>}
       </span>
       <InfoTip label={`About this ${verified ? "source" : "estimate"}`} width="w-72" align="left">
         <b className="block text-ink">{verified ? "Verified source" : "AI-synthesized estimate"}</b>
@@ -63,4 +63,9 @@ export function SourceBadge({ kind, source, url, note, compact }: { kind: Proven
       </InfoTip>
     </span>
   );
+}
+
+/** A SourceBadge driven by a provenance record from lib/provenance.ts. Renders nothing when there is no record. */
+export function ProvBadge({ p, compact = true }: { p: import("@/lib/provenance").Prov | null | undefined; compact?: boolean }) {
+  return p ? <SourceBadge kind={p.kind} source={p.source} url={p.url} note={p.note} compact={compact} /> : null;
 }

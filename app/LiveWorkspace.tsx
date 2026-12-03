@@ -92,6 +92,10 @@ export default function LiveWorkspace({ step, setStep, onMode, me, onSignOut }: 
     return r.ok;
   };
 
+  const shortlist = async (ids: string[], queued: boolean) => {
+    const r = await post("shortlist", "/api/companies/shortlist", { ids, queued });
+    if (r.ok) { setToast({ msg: queued ? `${r.data.updated} shortlisted for Direct Outreach (Step 04).` : `${r.data.updated} removed from the shortlist.` }); await load(); }
+  };
   const toOutreach = (c: Company) => { setSelectedId(c.id); setStep("outreach"); };
   const toEvents = (c: Company) => { setFocus({ kind: "event", company: c }); setStep("events"); };
   const toPartners = (c: Company) => { setFocus({ kind: "partner", company: c }); setStep("partners"); };
@@ -122,7 +126,7 @@ export default function LiveWorkspace({ step, setStep, onMode, me, onSignOut }: 
               }}
               onFilterVertical={() => setStep("pipeline")} />
           ))}
-          {step === "pipeline" && <PipelineStep companies={companies} demo={false} busy={busy} actions={actions} onDraft={toOutreach} onEvent={toEvents} onPartner={toPartners} onMark={onMark} onChanged={load} setToast={setToast} onOpenSettings={() => setStep("icp")} />}
+          {step === "pipeline" && <PipelineStep companies={companies} demo={false} busy={busy} actions={actions} onDraft={toOutreach} onEvent={toEvents} onPartner={toPartners} onMark={onMark} onChanged={load} setToast={setToast} onOpenSettings={() => setStep("icp")} onShortlist={shortlist} onGoOutreach={() => setStep("outreach")} />}
           {step === "outreach" && <OutreachStep companies={companies} selectedId={selectedId} onSelect={setSelectedId} demo={false} post={post} call={call} reload={load} setToast={setToast} competitorNames={competitorNames} onGoPipeline={() => setStep("pipeline")} />}
           {step === "events" && <EventsTab setToast={setToast} onQueued={load} />}
           {step === "partners" && <PartnersTab setToast={setToast} />}
