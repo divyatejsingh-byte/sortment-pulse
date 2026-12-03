@@ -1,4 +1,5 @@
 import { db, parseJSON } from "./db";
+import { stage } from "./stage-log";
 import { Type } from "@google/genai";
 import { geminiGrounded, geminiJSON, hasGemini } from "./gemini";
 import { hunterMode } from "./hunter";
@@ -389,6 +390,13 @@ async function gatherShortlist(icp: Icp, need: number, logs: ToolLog[], p: Prep)
   return shortlistWithSerper(pool, icp, take, lSer, deadline);
 }
 
+/** The search, as one live stage: the web search (Gemini) proposes firms, Hunter/Serper top up and shortlist, known firms are dropped. */
+async function searchStage(trace: string | null | undefined, id: string, icp: Icp, need: number, logs: ToolLog[], prep: Prep, suffix = ""): Promise<Cand[]> {
+  const run = () => gatherShortlist(icp, need, logs, prep);
+  if (!trace) return run();
+  return stage("discover", trace, id, `Searching the web via Gemini Search & discovery index for matching US firms...${suffix}`, run, (r) => `${logs[0].found} suggested by web research, ${r.length} new after removing ${prep.skippedKnown} already known${prep.excluded ? ` and ${prep.excluded} excluded by your rules` : ""}`);
+}
+
 const newLogs = (): ToolLog[] => [
   { tool: "gemini_search", tried: 0, found: 0, queued: 0 },
   { tool: "hunter_discover", tried: 0, found: 0, queued: 0 },
@@ -396,7 +404,7 @@ const newLogs = (): ToolLog[] => [
 ];
 const newPrep = async (): Promise<Prep> => ({ stems: await knownStems(), seen: new Set<string>(), skippedKnown: 0, excluded: 0 });
 
-export async function startDiscovery(opts: { count?: number } = {}): Promise<DiscoverResult> {
+export async function startDiscovery(opts: { count?: number; trace?: string | null } = {}): Promise<DiscoverResult> {
   const want = Math.max(1, Math.min(MAX_FIND, Math.round(Number.isFinite(Number(opts.count)) ? Number(opts.count) : MAX_FIND)));
   const open = await db.discoveryRun.findFirst({ where: { status: "running" }, orderBy: { createdAt: "desc" } });
   if (open && (await runIsActive(open.id))) throw new Error("A search for new companies is still being scanned. Wait for it to finish first.");
@@ -407,7 +415,7 @@ export async function startDiscovery(opts: { count?: number } = {}): Promise<Dis
 
   const logs = newLogs();
   const prep = await newPrep();
-  const fresh = await gatherShortlist(icp, want, logs, prep);
+  const fresh = await searchStage(opts.trace, "search", icp, want, logs, prep);
 
   const run = await db.discoveryRun.create({ data: { wanted: want, status: fresh.length ? "running" : "done", finishedAt: fresh.length ? null : new Date() } });
   let queued = 0;
@@ -429,7 +437,7 @@ const RUN_QUEUE_CAP = (want: number) => want * 4;
  * "Top up": after the scan, if fewer than the wanted number of companies fit the ICP, find more for the same run
  * (Gemini proposes again in new places, Serper shortlists) until enough fit or the run's cap is reached.
  */
-export async function topUpDiscovery(runId: string): Promise<{ runId: string; needed: number; queued: number; done: boolean; note: string }> {
+export async function topUpDiscovery(runId: string, trace?: string | null, round = 1): Promise<{ runId: string; needed: number; queued: number; done: boolean; note: string }> {
   const run = await db.discoveryRun.findUniqueOrThrow({ where: { id: runId } });
   if (await runIsActive(runId)) throw new Error("This search is still being scanned. Wait for it to finish first.");
   const items = await db.scrapeQueue.findMany({ where: { runId }, select: { domain: true } });
@@ -442,7 +450,7 @@ export async function topUpDiscovery(runId: string): Promise<{ runId: string; ne
   const icp = await getIcp();
   const logs = newLogs();
   const prep = await newPrep();
-  const fresh = (await gatherShortlist(icp, needed, logs, prep)).slice(0, room);
+  const fresh = (await searchStage(trace, `search:${round}`, icp, needed, logs, prep, round > 0 ? ` (round ${round + 1}, new places)` : "")).slice(0, room);
   let queued = 0;
   for (const c of fresh) {
     try { await db.scrapeQueue.create({ data: { domain: c.domain, runId } }); queued++; } catch { prep.skippedKnown++; }

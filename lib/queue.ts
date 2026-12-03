@@ -4,6 +4,8 @@ import { creditsToday, serperToday, todayKey } from "./credits";
 import { draftEmail } from "./draft";
 import { enrichCompany } from "./hunter";
 import { getIcp } from "./icp";
+import { extractHiringSignals, HIRING_LABEL } from "./hiring-signals";
+import { logStage, stage } from "./stage-log";
 import { isValidDomain, normalizeDomain, randBetween, scrapeDomain, sleep } from "./scraper";
 
 const num = (k: string, d: number) => (Number(process.env[k]) > 0 ? Number(process.env[k]) : d);
@@ -111,18 +113,31 @@ async function setStatus(id: string, status: string, extra: Record<string, unkno
 }
 
 /** scrape → parse → (icp >= threshold only) enrich → draft. Each stage skips work that's already done. */
-async function processItem(item: { id: string; domain: string; attempts: number; hook?: string | null }, delayMs: [number, number] = DELAY()) {
+async function processItem(item: { id: string; domain: string; attempts: number; hook?: string | null }, delayMs: [number, number] = DELAY(), trace?: string | null) {
+  const tr = trace ?? "";
+  const d = item.domain;
   try {
-    const scraped = await scrapeDomain(item.domain, { delayMs });
+    // Every stage below is real work; the Pipeline panel shows these rows live (see lib/stage-log.ts). With no trace id nothing is logged.
+    const scraped = await stage("discover", tr, `scrape:${d}`, `Running website scraper on target company pages (about, offices, careers & tech stack)... ${d}`, () => scrapeDomain(d, { delayMs }), (r) => (!r.ok ? "no pages could be read" : r.skipped ? "already scraped earlier, reusing saved pages" : `${r.pages} page${r.pages === 1 ? "" : "s"} read`));
     if (!scraped.ok || !scraped.companyId) throw new Error("Scrape produced no pages (site unreachable or blocked)");
     const companyId = scraped.companyId;
     await db.scrapeQueue.update({ where: { id: item.id }, data: { companyId } });
 
     if (item.hook) await addHook(companyId, item.hook); // e.g. "Attending/Exhibiting at X (City, ST)": the drafter's primary hook
     let company = await db.company.findUniqueOrThrow({ where: { id: companyId } });
+    await stage("discover", tr, `careers:${d}`, `Scanning career listings for email/SMS outreach, lifecycle & growth openings... ${d}`, async () => {
+      const snaps = await db.snapshot.findMany({ where: { companyId }, select: { kind: true, url: true, text: true } });
+      return extractHiringSignals(snaps);
+    }, (sigs) => (sigs.length ? `${sigs.length} opening${sigs.length === 1 ? "" : "s"}: ${[...new Set(sigs.map((x) => HIRING_LABEL[x.kind]))].join(", ")}` : "no matching openings on the careers page"));
+    const scoreLabel = `Scoring each firm against your 8 ICP criteria & verifying source citations... ${d}`;
     if (!company.analyzedAt) {
-      await analyzeCompany(companyId);
-      company = await db.company.findUniqueOrThrow({ where: { id: companyId } });
+      await stage("discover", tr, `score:${d}`, scoreLabel, async () => {
+        await analyzeCompany(companyId);
+        company = await db.company.findUniqueOrThrow({ where: { id: companyId } });
+        return company;
+      }, (c) => (c.icpScore != null ? `score ${c.icpScore}${c.shortlistStatus === "shortlisted" ? ", good fit" : ", not a fit"}` : "scored"));
+    } else {
+      await logStage("discover", tr, `score:${d}`, scoreLabel, "skipped", "already scored earlier");
     }
     await setStatus(item.id, "parsed", { lastError: null });
 
@@ -156,7 +171,7 @@ export const CHUNK_ITEMS = () => num("BATCH_CHUNK_ITEMS", 1);
 export const CHUNK_BUDGET_MS = () => num("BATCH_CHUNK_BUDGET_MS", 40_000);
 export const CHUNK_DELAY = (): [number, number] => [num("BATCH_CHUNK_DELAY_MIN_MS", 400), num("BATCH_CHUNK_DELAY_MAX_MS", 1200)];
 
-export async function runBatch(opts: { budgetMs?: number; maxItems?: number; delayMs?: [number, number] } = {}) {
+export async function runBatch(opts: { budgetMs?: number; maxItems?: number; delayMs?: [number, number]; trace?: string | null } = {}) {
   const started = Date.now();
   const deadline = started + (opts.budgetMs ?? num("BATCH_BUDGET_MS", 200_000));
   const job = await getJob();
@@ -173,7 +188,7 @@ export async function runBatch(opts: { budgetMs?: number; maxItems?: number; del
     for (;;) {
       const item = await claimNext(job.id, job.dailyLimit, deadline, cap);
       if (!item) return;
-      await processItem(item, opts.delayMs ?? DELAY());
+      await processItem(item, opts.delayMs ?? DELAY(), opts.trace);
     }
   };
   await Promise.all(Array.from({ length: workers }, (_, i) => worker(i)));

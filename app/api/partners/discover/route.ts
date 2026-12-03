@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { publicError, readBody } from "@/lib/http";
+import { validKey } from "@/lib/stage-log";
 import { MAX_FIND_PARTNERS, startPartnerDiscovery } from "@/lib/partner-discovery";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +12,11 @@ export const maxDuration = 120;
  * industry searches, partners), and queues the new ones. Scanning happens a partner at a time through /api/partners/step.
  */
 export async function POST(req: Request) {
-  const n = Number((await readBody(req)).count);
+  const body = await readBody(req);
+  const n = Number(body.count);
+  const trace = validKey(body.trace) ? body.trace : null;
   try {
-    return NextResponse.json({ ...(await startPartnerDiscovery({ count: Number.isFinite(n) ? n : undefined })), max: MAX_FIND_PARTNERS });
+    return NextResponse.json({ ...(await startPartnerDiscovery({ count: Number.isFinite(n) ? n : undefined, trace })), max: MAX_FIND_PARTNERS });
   } catch (e) {
     return NextResponse.json({ error: publicError(e) }, { status: 409 });
   }

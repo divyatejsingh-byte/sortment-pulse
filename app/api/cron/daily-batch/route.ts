@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { publicError } from "@/lib/http";
 import { after } from "next/server";
 import { authorizeCron, chainNext, chainDepth } from "@/lib/cronauth";
+import { validKey } from "@/lib/stage-log";
 import { CHUNK_BUDGET_MS, CHUNK_DELAY, CHUNK_ITEMS, runBatch } from "@/lib/queue";
 
 export const maxDuration = 300;
@@ -25,13 +26,15 @@ async function handle(req: Request) {
   if (!who) return NextResponse.json({ error: "Unauthorized (sign in, or send CRON_SECRET as a Bearer token)" }, { status: 401 });
 
   const q = new URL(req.url).searchParams;
+  const traceParam = q.get("trace");
+  const trace = validKey(traceParam) ? traceParam : null; // only a signed-in person's step shows a live trace
   const chunk = q.get("chunk") === "1" || (!!process.env.VERCEL && q.get("full") !== "1");
   try {
     if (!chunk) return NextResponse.json(await runBatch());
 
     const depth = chainDepth(req);
     const work = async () => {
-      const r = await runBatch({ maxItems: CHUNK_ITEMS(), budgetMs: CHUNK_BUDGET_MS(), delayMs: CHUNK_DELAY() });
+      const r = await runBatch({ maxItems: CHUNK_ITEMS(), budgetMs: CHUNK_BUDGET_MS(), delayMs: CHUNK_DELAY(), trace: who === "cron" ? null : trace });
       // Only scheduled/chained runs keep going; a person pressing the button advances exactly one step.
       const chained = who === "cron" && r.hasMore ? await chainNext(req, depth) : false;
       return { ...r, chained };

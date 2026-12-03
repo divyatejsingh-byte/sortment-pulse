@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { publicError } from "@/lib/http";
 import { discoveryStatus, MAX_FIND, startDiscovery, topUpDiscovery } from "@/lib/discover";
+import { validKey } from "@/lib/stage-log";
 import { queueStatus } from "@/lib/queue";
 
 export const dynamic = "force-dynamic";
@@ -20,10 +21,10 @@ export async function GET(req: Request) {
  * Scanning itself happens through /api/cron/daily-batch (a few sites per call), which the Pipeline panel steps through.
  */
 export async function POST(req: Request) {
-  const { count, topUp } = (await req.json().catch(() => ({}))) as { count?: number; topUp?: string };
+  const { count, topUp, trace, round } = (await req.json().catch(() => ({}))) as { count?: number; topUp?: string; trace?: string; round?: number };
   try {
-    if (topUp) return NextResponse.json(await topUpDiscovery(topUp));
-    return NextResponse.json(await startDiscovery({ count }));
+    if (topUp) return NextResponse.json(await topUpDiscovery(topUp, validKey(trace) ? trace : null, Number(round) || 1));
+    return NextResponse.json(await startDiscovery({ count, trace: validKey(trace) ? trace : null }));
   } catch (e) {
     return NextResponse.json({ error: publicError(e) }, { status: 409 });
   }

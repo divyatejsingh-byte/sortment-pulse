@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import LiveFeed, { useTrace } from "./LiveFeed";
 
 interface Crit { id: string; name: string; points: number; max: number; reason: string }
 interface Partner {
@@ -76,6 +77,9 @@ export default function PartnersTab({ setToast }: { setToast: (t: { msg: string;
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [newDomain, setNewDomain] = useState("");
+  const [trace, setTrace] = useState<string | null>(null);
+  const traceRef = useRef<string | null>(null);
+  const events = useTrace("partners", trace, phase !== "idle", 1500);
   const stop = useRef(false);
   const checked = useRef(false);
   const loadSeq = useRef(0);
@@ -98,12 +102,13 @@ export default function PartnersTab({ setToast }: { setToast: (t: { msg: string;
   const sel = data?.partners.find((p) => p.id === selId) ?? null;
   useEffect(() => { setSubject(sel?.draftSubject ?? ""); setBody(sel?.draftBody ?? ""); }, [sel?.id, sel?.draftSubject, sel?.draftBody]);
 
-  async function scanLoop() {
+  async function scanLoop(newKey = false) {
+    if (newKey) { const k = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`; traceRef.current = k; setTrace(k); }
     setPhase("scanning");
     stop.current = false;
     try {
       for (let i = 0; i < 40 && !stop.current; i++) {
-        const r = await fetch("/api/partners/step", { method: "POST" });
+        const r = await fetch("/api/partners/step", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ trace: traceRef.current }) });
         const d = await r.json().catch(() => ({}));
         await load();
         if (!r.ok) { setToast({ msg: d.error || "Could not finish reading the websites", err: true }); break; }
@@ -123,8 +128,10 @@ export default function PartnersTab({ setToast }: { setToast: (t: { msg: string;
       "Then we read each agency's website and give it a fit score from 0 to 100. Only agencies scoring 60 or more get contact details and a draft email, and nothing is sent until you approve it.\n\nContinue?",
     );
     if (!ok) return;
+    const key = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    traceRef.current = key; setTrace(key);
     setPhase("searching");
-    const r = await fetch("/api/partners/discover", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ count: 10 }) });
+    const r = await fetch("/api/partners/discover", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ count: 10, trace: key }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { setPhase("idle"); setToast({ msg: d.error || "The search did not work", err: true }); return; }
     setToast({ msg: d.note });
@@ -222,10 +229,11 @@ export default function PartnersTab({ setToast }: { setToast: (t: { msg: string;
         <div className="flex flex-wrap items-center justify-end gap-2">
           {pill && <span className={`rounded-full border px-3 py-1.5 text-xs font-medium ${pill.cls}`} title={hp?.hunter.available != null ? `Free email searches left: ${hp.hunter.available}` : "Emails and phone numbers are only searched for when you press Find email and phone"}>{pill.text}</span>}
           {needEnrich > 0 && !running && <button onClick={enrichBulk} disabled={!!busy} className="btn-tint px-4 py-2 text-sm">{busy === "bulk" ? "Finding contacts…" : `Find email and phone (${needEnrich})`}</button>}
-          {data && data.waiting > 0 && !running && <button onClick={scanLoop} className="btn-secondary px-4 py-2 text-sm">Keep reading websites ({data.waiting})</button>}
+          {data && data.waiting > 0 && !running && <button onClick={() => scanLoop(true)} className="btn-secondary px-4 py-2 text-sm">Keep reading websites ({data.waiting})</button>}
           {phase === "scanning" && <button onClick={() => { stop.current = true; }} className="btn-secondary px-4 py-2 text-sm">Stop after this one</button>}
-          <button onClick={find} disabled={running} className="btn-accent px-5 py-2.5 text-sm">{phase === "searching" ? "Searching…" : phase === "scanning" ? "Reading websites…" : "Find 10 New Partners"}</button>
+          <button onClick={find} disabled={running} className="btn-accent px-5 py-2.5 text-sm">{running ? "Working on it…" : "Find 10 New Partners"}</button>
         </div>
+        {events.length > 0 && <LiveFeed events={events} active={running} title="Live progress (each step is real work the server is doing)" maxRows={12} />}
 
         {data?.lastRun && (
           <div className="card p-4 text-xs text-slate-600">

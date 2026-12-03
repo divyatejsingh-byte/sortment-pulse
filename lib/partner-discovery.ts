@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { logStage, stage } from "./stage-log";
 import { domainStem, extractBrandName } from "./brand";
 import { groundedFirmographics } from "./firmographics";
 import { geminiGrounded, hasGemini } from "./gemini";
@@ -158,7 +159,7 @@ export async function partnerRunActive(runId?: string): Promise<boolean> {
   return (await db.channelPartner.count({ where: { scanState: "queued", scanAttempts: { lt: MAX_ATTEMPTS }, ...(runId ? { runId } : {}) } })) > 0;
 }
 
-export async function startPartnerDiscovery(opts: { count?: number } = {}): Promise<PartnerDiscoverResult> {
+export async function startPartnerDiscovery(opts: { count?: number; trace?: string | null } = {}): Promise<PartnerDiscoverResult> {
   const want = Math.max(1, Math.min(MAX_FIND_PARTNERS, Math.round(Number.isFinite(Number(opts.count)) ? Number(opts.count) : MAX_FIND_PARTNERS)));
   if (await partnerRunActive()) throw new Error("The agencies from the last search are still being scanned. Wait for that to finish first.");
   const icp = await getIcp();
@@ -175,6 +176,11 @@ export async function startPartnerDiscovery(opts: { count?: number } = {}): Prom
   let skippedKnown = 0;
   const seen = new Set<string>();
 
+  // One live stage for the whole search (see lib/stage-log.ts); with no trace id nothing is logged.
+  const t0 = Date.now();
+  const tr = opts.trace ?? "";
+  const searchLabel = "Searching the web for US system integrators & vertical implementation agencies...";
+  await logStage("partners", tr, "search", searchLabel, "running");
   for (const [i, find] of [0, 1, 2].entries()) {
     if (fresh.length >= want) { logs[i].note ||= "Not needed: enough agencies were already found"; continue; }
     const need = want - fresh.length;
@@ -186,6 +192,7 @@ export async function startPartnerDiscovery(opts: { count?: number } = {}): Prom
     }
   }
 
+  await logStage("partners", tr, "search", searchLabel, "done", `${fresh.length} new agenc${fresh.length === 1 ? "y" : "ies"} found, ${skippedKnown} already known and skipped`, Date.now() - t0);
   const run = await db.discoveryRun.create({ data: { wanted: want, status: fresh.length ? "running" : "done", finishedAt: fresh.length ? null : new Date(), tools: JSON.stringify(logs) } });
   let queued = 0;
   for (const c of fresh) {
@@ -257,13 +264,14 @@ export interface ScanDeps {
  * name, title and any public phone number are read by Gemini from the pages (and kept only if the pages back them). The email and direct
  * phone come later, on request, from the Hunter-to-Apollo waterfall ("Get Email & Phone").
  */
-export async function scanPartner(partnerId: string, deps: ScanDeps = {}, preClaimed = false): Promise<string[]> {
+export async function scanPartner(partnerId: string, deps: ScanDeps = {}, preClaimed = false, trace: string | null = null): Promise<string[]> {
   const log: string[] = [];
   const p = await db.channelPartner.findUniqueOrThrow({ where: { id: partnerId } });
   if (!preClaimed) await db.channelPartner.update({ where: { id: p.id }, data: { scanAttempts: { increment: 1 } } });
   try {
     const icp = await getIcp();
-    const { pages, brand } = await (deps.fetchPages ?? fetchPartnerPages)(p.domain);
+    const tr = trace ?? "";
+    const { pages, brand } = await stage("partners", tr, `scrape:${p.domain}`, `Scraping partner websites for practice focus, leadership names & client verticals... ${p.domain}`, () => (deps.fetchPages ?? fetchPartnerPages)(p.domain), (r) => (r.pages.length ? `${r.pages.length} page${r.pages.length === 1 ? "" : "s"} read` : "no pages could be read"));
     if (!pages.length) throw new Error("Site unreachable or blocked (no pages read)");
     const verticals = icp.target_verticals.filter((v) => v.key !== "other").map((v) => ({ key: v.key, label: v.label }));
     let sc = scorePartner({ pages, verticals, extraTools: icp.criteria.legacy_tools_watched });
@@ -274,6 +282,10 @@ export async function scanPartner(partnerId: string, deps: ScanDeps = {}, preCla
         if (n) { sc = scorePartner({ pages, verticals, extraTools: icp.criteria.legacy_tools_watched, headcount: n }); log.push(`headcount ${n} (Google-grounded)`); }
       } catch { /* headcount stays unknown */ }
     }
+    const enrichId = `enrich:${p.domain}`;
+    const enrichLabel = `Enriching verified partner contacts (Hunter -> Apollo lookup) & drafting co-sell outreach... ${p.domain}`;
+    const tEnrich = Date.now();
+    await logStage("partners", tr, enrichId, enrichLabel, "running");
     const lead = await (deps.leadership ?? extractLeadership)(pages);
     const type = sc.type ?? (p.partnerType as PartnerType);
     const qualified = sc.score >= QUALIFY_SCORE && sc.usOk;
@@ -299,6 +311,7 @@ export async function scanPartner(partnerId: string, deps: ScanDeps = {}, preCla
         log.push(`drafted (${d.mode})`);
       } catch (e) { log.push(`draft not saved: ${(e as Error).message}`); }
     }
+    await logStage("partners", tr, enrichId, enrichLabel, "done", `${sc.score}/100, ${qualified ? "qualified" : "not a fit"}. ${lead.name ? `Leader named on the site: ${lead.name}.` : "No leader named on the site."} ${qualified ? (log.some((l) => l.startsWith("drafted")) ? "Co-sell draft saved. " : "No draft saved. ") + "The Hunter, then Apollo, email lookup runs on request from the partner's page." : "Contact lookup is skipped below a score of 60."}`, Date.now() - tEnrich);
   } catch (e) {
     const msg = (e as Error).message;
     const cur = await db.channelPartner.findUniqueOrThrow({ where: { id: p.id } });
@@ -309,7 +322,7 @@ export async function scanPartner(partnerId: string, deps: ScanDeps = {}, preCla
 }
 
 /** One short step: scan the next waiting partner (oldest first). Safe to call repeatedly, from the UI or a scheduler. */
-export async function stepPartners(max = 1): Promise<{ processed: number; log: string[]; remaining: number }> {
+export async function stepPartners(max = 1, trace: string | null = null): Promise<{ processed: number; log: string[]; remaining: number }> {
   const log: string[] = [];
   let processed = 0;
   for (let i = 0; i < max; i++) {
@@ -319,7 +332,7 @@ export async function stepPartners(max = 1): Promise<{ processed: number; log: s
     // so the same agency is never scanned (and paid for) twice and its attempts are not burned twice.
     const claim = await db.channelPartner.updateMany({ where: { id: next.id, scanState: "queued", scanAttempts: next.scanAttempts }, data: { scanAttempts: { increment: 1 } } });
     if (claim.count !== 1) continue;
-    log.push(...(await scanPartner(next.id, {}, true)));
+    log.push(...(await scanPartner(next.id, {}, true, trace)));
     processed++;
   }
   return { processed, log, remaining: await db.channelPartner.count({ where: { scanState: "queued", scanAttempts: { lt: MAX_ATTEMPTS } } }) };
