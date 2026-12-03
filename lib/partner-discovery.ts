@@ -181,15 +181,22 @@ export async function startPartnerDiscovery(opts: { count?: number; trace?: stri
   const tr = opts.trace ?? "";
   const searchLabel = "Searching the web for US system integrators & vertical implementation agencies...";
   await logStage("partners", tr, "search", searchLabel, "running");
-  for (const [i, find] of [0, 1, 2].entries()) {
-    if (fresh.length >= want) { logs[i].note ||= "Not needed: enough agencies were already found"; continue; }
-    const need = want - fresh.length;
-    const cands = (find === 0 ? await viaHunter(industries, need, domains, logs[0]) : find === 1 ? await viaSerper(industries, need, logs[1]) : await viaGemini(industries, need, logs[2])).filter((c) => !seen.has(c.domain));
-    for (const c of cands) {
-      seen.add(c.domain);
-      if (domains.has(c.domain) || stems.has(domainStem(c.domain))) { skippedKnown++; continue; }
-      if (fresh.length < want) { fresh.push(c); logs[i].queued++; stems.add(domainStem(c.domain)); }
+  try {
+    for (const [i, find] of [0, 1, 2].entries()) {
+      if (fresh.length >= want) { logs[i].note ||= "Not needed: enough agencies were already found"; continue; }
+      const need = want - fresh.length;
+      const cands = (find === 0 ? await viaHunter(industries, need, domains, logs[0]) : find === 1 ? await viaSerper(industries, need, logs[1]) : await viaGemini(industries, need, logs[2])).filter((c) => !seen.has(c.domain));
+      for (const c of cands) {
+        seen.add(c.domain);
+        if (domains.has(c.domain) || stems.has(domainStem(c.domain))) { skippedKnown++; continue; }
+        if (fresh.length < want) { fresh.push(c); logs[i].queued++; stems.add(domainStem(c.domain)); }
+      }
     }
+
+  } catch (e) {
+    // Close the stage so the live feed never shows a spinner that never ends.
+    await logStage("partners", tr, "search", searchLabel, "failed", `The search stopped: ${(e as Error).message.slice(0, 160)}`, Date.now() - t0);
+    throw e;
   }
 
   await logStage("partners", tr, "search", searchLabel, "done", `${fresh.length} new agenc${fresh.length === 1 ? "y" : "ies"} found, ${skippedKnown} already known and skipped`, Date.now() - t0);
@@ -266,6 +273,7 @@ export interface ScanDeps {
  */
 export async function scanPartner(partnerId: string, deps: ScanDeps = {}, preClaimed = false, trace: string | null = null): Promise<string[]> {
   const log: string[] = [];
+  let enrich: { id: string; label: string; t0: number } | null = null; // the enrich stage while it is open, so a failure can close it
   const p = await db.channelPartner.findUniqueOrThrow({ where: { id: partnerId } });
   if (!preClaimed) await db.channelPartner.update({ where: { id: p.id }, data: { scanAttempts: { increment: 1 } } });
   try {
@@ -285,6 +293,7 @@ export async function scanPartner(partnerId: string, deps: ScanDeps = {}, preCla
     const enrichId = `enrich:${p.domain}`;
     const enrichLabel = `Enriching verified partner contacts (Hunter -> Apollo lookup) & drafting co-sell outreach... ${p.domain}`;
     const tEnrich = Date.now();
+    enrich = { id: enrichId, label: enrichLabel, t0: tEnrich };
     await logStage("partners", tr, enrichId, enrichLabel, "running");
     const lead = await (deps.leadership ?? extractLeadership)(pages);
     const type = sc.type ?? (p.partnerType as PartnerType);
@@ -314,6 +323,7 @@ export async function scanPartner(partnerId: string, deps: ScanDeps = {}, preCla
     await logStage("partners", tr, enrichId, enrichLabel, "done", `${sc.score}/100, ${qualified ? "qualified" : "not a fit"}. ${lead.name ? `Leader named on the site: ${lead.name}.` : "No leader named on the site."} ${qualified ? (log.some((l) => l.startsWith("drafted")) ? "Co-sell draft saved. " : "No draft saved. ") + "The Hunter, then Apollo, email lookup runs on request from the partner's page." : "Contact lookup is skipped below a score of 60."}`, Date.now() - tEnrich);
   } catch (e) {
     const msg = (e as Error).message;
+    if (enrich) await logStage("partners", trace ?? "", enrich.id, enrich.label, "failed", `Could not finish: ${msg.slice(0, 160)}`, Date.now() - enrich.t0);
     const cur = await db.channelPartner.findUniqueOrThrow({ where: { id: p.id } });
     await db.channelPartner.update({ where: { id: p.id }, data: cur.scanAttempts >= MAX_ATTEMPTS ? { scanState: "failed", lastError: msg, status: "rejected" } : { lastError: msg } });
     log.push(`${p.domain}: ${msg}`);

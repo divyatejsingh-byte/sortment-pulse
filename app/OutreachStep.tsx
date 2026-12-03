@@ -61,8 +61,12 @@ export default function OutreachStep({ companies, selectedId, onSelect, demo, po
   const [reviewed, setReviewed] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
+  const sectionsRef = useRef<EmailParts | null>(null); // always the latest parts, so a slow rewrite never works from a stale copy
+  const selectedIdRef = useRef<string | null>(selectedId);
   const approving = useRef(false); // a fast double click must not save and approve twice
 
+  sectionsRef.current = sections;
+  selectedIdRef.current = selectedId;
   const d = selected?.draft ?? null;
   const dd = selected ? demoDrafts[selected.id] : undefined;
   const savedSubject = dd?.subject ?? d?.subject ?? "", savedBody = dd?.body ?? d?.body ?? "";
@@ -108,9 +112,18 @@ export default function OutreachStep({ companies, selectedId, onSelect, demo, po
       }
     } finally { setBusy(null); }
   }
+  /** Apply a change to the LATEST parts (not the copy a slow request started with) and keep the full text in step. */
+  function updateSections(change: (prev: EmailParts) => EmailParts) {
+    const prev = sectionsRef.current;
+    if (!prev) return;
+    const next = change(prev);
+    sectionsRef.current = next;
+    setSections(next); setBody(composeEmail(next));
+  }
   /** Rewrite just one of the four parts. Nothing is saved: the text lands in the box and the person still saves and approves. */
   async function rewritePart(id: PartId, note: string) {
     if (!selected || !sections || busyPart) return;
+    const forId = selected.id;
     setBusyPart(id);
     try {
       let text: string | null = null;
@@ -120,16 +133,19 @@ export default function OutreachStep({ companies, selectedId, onSelect, demo, po
         if (text == null) setToast({ msg: "Could not rewrite just that part offline.", err: true });
         else if (text === sections.parts[id]) { setToast({ msg: `Part ${id} already uses the best verified fact. Try a note like "mention the office count".` }); text = null; }
       } else {
-        const r = await post("section", "/api/draft-email/section", { companyId: selected.id, part: id, subject, body, partText: sections.parts[id], feedback: note || undefined });
+        const r = await post("section", "/api/draft-email/section", { companyId: forId, part: id, subject, body, partText: sections.parts[id], feedback: note || undefined });
         if (r.ok) text = r.data.text as string;
       }
-      if (text != null) { const n = replacePart(sections, id, text); setSections(n); setBody(composeEmail(n)); setToast({ msg: `Rewrote 0${id} · ${PART_META[id - 1].label}. Review it, then save or approve.` }); }
+      if (text != null) {
+        if (selectedIdRef.current !== forId) { setToast({ msg: "You moved to another company while this was rewriting, so the new text was not applied." }); return; }
+        const t = text;
+        updateSections((prev) => replacePart(prev, id, t)); // only this part changes; edits made to the other three while waiting are kept
+        setToast({ msg: `Rewrote 0${id} · ${PART_META[id - 1].label}. Review it, then save or approve.` });
+      }
     } finally { setBusyPart(null); }
   }
   function editPart(id: PartId, text: string) {
-    if (!sections) return;
-    const n: EmailParts = { ...sections, parts: { ...sections.parts, [id]: text } };
-    setSections(n); setBody(composeEmail(n));
+    updateSections((prev) => ({ ...prev, parts: { ...prev.parts, [id]: text } }));
   }
   function goView(v: "parts" | "all" | "colours") {
     if (v === "parts") {

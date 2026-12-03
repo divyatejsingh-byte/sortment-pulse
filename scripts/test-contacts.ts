@@ -95,6 +95,23 @@ async function main() {
   check("another job's events are not mixed in", (await readStages("icp", "icp-other")).length === 0 && (await readStages("discover", k)).length === 0);
   check("only events after a time are returned", (await readStages("icp", k, ev[ev.length - 1].createdAt)).length === 0);
 
+  console.log("Partner live feed: no spinner is left running");
+  const { scanPartner } = await import("../lib/partner-discovery");
+  const pg = (n: number) => ({ kind: "home", url: "https://agency.example/", text: "We are a Salesforce and HubSpot consultancy serving law firms and accounting firms across the United States. ".repeat(n) });
+  const pt = await db.channelPartner.create({ data: { name: "Agency", domain: "agency.example", partnerType: "agency" } });
+  const tk = "partners-test-1";
+  await scanPartner(pt.id, { fetchPages: async () => ({ pages: [pg(3)] as never, brand: "Agency" }), leadership: async () => { throw new Error("Gemini timed out"); } }, false, tk);
+  const pe = await readStages("partners", tk);
+  const last = (id: string) => pe.filter((e) => e.stage === id).pop();
+  check("the scrape stage finished", last("scrape:agency.example")?.status === "done");
+  check("a failing leadership step closes the enrich row as failed, with a clean message", last("enrich:agency.example")?.status === "failed" && /Gemini timed out/.test(last("enrich:agency.example")?.detail ?? ""), JSON.stringify(last("enrich:agency.example")));
+  check("no stage of that scan is left running", ["scrape:agency.example", "enrich:agency.example"].every((id) => last(id)?.status !== "running"));
+  const pt2 = await db.channelPartner.create({ data: { name: "Agency Two", domain: "agency2.example", partnerType: "agency" } });
+  const tk2 = "partners-test-2";
+  await scanPartner(pt2.id, { fetchPages: async () => { throw new Error("blocked"); } }, false, tk2);
+  const pe2 = await readStages("partners", tk2);
+  check("a failing scrape is recorded as failed, not running", pe2.filter((e) => e.stage === "scrape:agency2.example").pop()?.status === "failed");
+
   await db.$disconnect();
 }
 

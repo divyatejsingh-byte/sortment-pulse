@@ -96,20 +96,26 @@ export async function POST(req: Request) {
     // Stage 2: map the industries this ICP would cover (current form + proposed + suggested) to Census SUSB / NAICS groups.
     const proposedIndustries = result.proposed.target_verticals ?? [];
     const labels = [...new Set([...current.industries, ...proposedIndustries, ...result.suggestions.sectors])];
-    const census = await S("census", "Mapping sectors against 2021 US Census SUSB & NAICS brackets…", async () => sectorsFromIndustries(labels.map((l) => ({ key: l.toLowerCase(), label: l }))), (m) => `${m.sectors.length} NAICS group${m.sectors.length === 1 ? "" : "s"} matched${m.unmapped.length ? `, ${m.unmapped.length} not covered by Census data (${m.unmapped.slice(0, 3).join(", ")})` : ""}`);
-    result.census = { mapped: census.sectors.length, unmapped: census.unmapped };
+    // A failure here (the stage is logged as failed) never discards the parse: the proposal is returned without Census info.
+    try {
+      const census = await S("census", "Mapping sectors against 2021 US Census SUSB & NAICS brackets…", async () => sectorsFromIndustries(labels.map((l) => ({ key: l.toLowerCase(), label: l }))), (m) => `${m.sectors.length} NAICS group${m.sectors.length === 1 ? "" : "s"} matched${m.unmapped.length ? `, ${m.unmapped.length} not covered by Census data (${m.unmapped.slice(0, 3).join(", ")})` : ""}`);
+      result.census = { mapped: census.sectors.length, unmapped: census.unmapped };
+    } catch (e) {
+      console.error("icp-assist: Census mapping failed", e);
+      result.census = null;
+    }
 
     // Stage 3: fit reasons for suggested industries (curated where we have them, written by Gemini otherwise).
     const L3 = "Generating adjacent sector fitment rationales & outreach keywords…";
     const need = result.suggestions.sectors.filter((s) => !hasCuratedFit(s));
     if (!result.suggestions.sectors.length) {
       if (trace) await logStage("icp", trace, "rationale", L3, "skipped", "No adjacent sectors were suggested this time");
-    } else {
+    } else try {
       result.rationales = await S("rationale", L3, async () => {
         if (!need.length || !hasGemini()) return {};
         try { return await writeRationales(need); } catch (e) { console.error("icp-assist: rationale call failed", e); return {}; }
       }, (r) => `${result.suggestions.sectors.length - need.length} written by us, ${Object.keys(r).length} by Gemini, ${result.suggestions.keywords.length} outreach keyword${result.suggestions.keywords.length === 1 ? "" : "s"}`);
-    }
+    } catch (e) { console.error("icp-assist: rationale stage failed", e); } // the parse is still returned; the stage is logged as failed
     return NextResponse.json(result);
   } catch (e) {
     console.error("icp-assist failed", e);
