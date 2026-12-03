@@ -36,7 +36,7 @@ export interface Company {
   snapshots: { id: string; url: string; kind: string; scrapedAt: string; locationCount: number | null; openRoles: number | null; excerpt: string }[];
   contacts: { id: string; name: string; role: string | null; email: string; verificationStatus: string; confidence: number | null; source: string; isPrimary: boolean }[];
   draft: null | {
-    subject: string; body: string; industryAngle: string | null; competitorUsed: string | null; clientHook: string | null; evidenceUrls: string[];
+    contactId?: string | null; subject: string; body: string; industryAngle: string | null; competitorUsed: string | null; clientHook: string | null; evidenceUrls: string[];
     source: string; humanVerified: boolean; queued: boolean; sentAt: string | null; sendMode: string | null;
   };
   /** Present only on records from the verified demo dataset. */

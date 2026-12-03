@@ -67,6 +67,7 @@ export async function listCompanies(where?: Prisma.CompanyWhereInput) {
       isPrimary: k.isPrimary,
     })),
     draft: c.draft && {
+      contactId: c.draft.contactId,
       subject: c.draft.subject,
       body: c.draft.body,
       industryAngle: c.draft.industryAngle,
