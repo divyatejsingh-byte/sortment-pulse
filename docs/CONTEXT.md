@@ -41,6 +41,8 @@
 
 **Demo Mode** (`DemoWorkspace` and the `Demo*Step` components, data in `lib/demo*`): a presentable walkthrough for the legal sector built only from static, verified JSON. It performs **no network calls and no database reads**; `scripts/test-demo-isolation.ts` enforces it. Facts there each carry a URL and a verbatim quote that `scripts/build-demo-data.ts` re-fetches and checks (`browser-verified.json` and `hq-verified.json` hold the checked results).
 
+**Cross-cutting UI rules (Step 01 to 06).** Every insight carries a source badge (`app/Provenance.tsx`, rules in `lib/provenance.ts`): **Verified source** = a page, document or database we can link to; **AI-synthesized estimate** = AI or rubric judgement. Long jobs show a real live feed (`app/LiveFeed.tsx`, `useTrace`) that polls `/api/trace`; stages are written by the code doing the work, never by timers. Step 01 industry pills have an (i) fitment tip (`lib/industry-fit.ts`). Step 03 is the company-selection workspace (shortlist, no email buttons in the table); Step 04 has a contact picker, CSV upload, four editable email parts with per-part rewrite, and one review checkbox before "Approve & Queue Send". Demo Mode shows all of this from static data only.
+
 ## Data model (Prisma)
 
 Core: `Company` (scored lead with facts, ICP score, contact, funnel stage), `Snapshot` (scraped page text), `Contact`, `Draft` (one per company, with approval and send state), `IcpConfig`.
@@ -48,15 +50,17 @@ Jobs and spend: `BatchJob`, `ScrapeQueue`, `CreditLog` (every Hunter, Apollo and
 Market: `Competitor`, `CompetitorSnapshot`, `CompetitorRun`, `CompetitorSettings`, `MarketWhitespace`, `MarketNarrative`.
 Discovery: `SectorSearch`, `SectorCandidate`, `DiscoveryRun`, `DiscoveryQuery`.
 Events: `IndustryEvent`, `EventSyncState`. Partners: `ChannelPartner`.
+Live progress: `StageLog` (`stage_log`: one row per real backend stage, keyed by a client-made trace id, pruned after two days; see `lib/stage-log.ts`).
 
-Schema changes must be additive (see PROCESS.md). Recent additions: indexes on frequently filtered columns.
+Schema changes must be additive (see PROCESS.md). Recent additions: indexes on frequently filtered columns; `Company.hiringSignals` (JSON, read from saved careers pages only), `Company.outreachQueued` (the Step 03 shortlist for Step 04) and the `StageLog` table. They reach production through the additive `scripts/db-push.js` on the next production build.
 
 ## API routes (`app/api`)
 
 All require a signed-in session (middleware) except those listed under Auth. Bodies are parsed with `readBody` (`lib/http.ts`) and errors returned through `publicError`.
 
-- **Companies and pipeline**: `companies`, `companies/[id]/enrich`, `companies/custom`, `companies/custom/bulk`, `companies/requalify`, `leads/stage`, `pipeline`, `queue`, `scrape`, `analyze`, `discover`, `sectors`, `status`, `funnel`, `export`, `seed`, `review`
-- **Outreach**: `draft-email`, `enrich-contacts`, `send`
+- **Companies and pipeline**: `companies`, `companies/shortlist` (queue companies for Step 04), `companies/[id]/enrich`, `companies/custom`, `companies/custom/bulk`, `companies/requalify`, `leads/stage`, `pipeline`, `queue`, `scrape`, `analyze`, `discover`, `sectors`, `status`, `funnel`, `export`, `seed`, `review`
+- **Outreach**: `draft-email`, `draft-email/section` (rewrite one of the four parts, nothing saved), `enrich-contacts`, `send`, `contacts` (add, switch recipient, check address), `contacts/import` (CSV: Name, Title, Email, Company, Domain; capped at 500 rows)
+- **Live progress**: `trace` (GET `?scope=icp|discover|partners&key=...&after=...` returns the real stage rows a job has written). `icp-config/assist`, `discover`, `cron/daily-batch` and `partners/discover|step` accept an optional `trace` id.
 - **ICP**: `icp-config`, `icp-config/assist`
 - **Competitors**: `competitors`, `competitors/analyze`, `competitors/narrative`, `competitors/settings`, `competitors/whitespace`, `competitors/auto-sync`
 - **Events**: `events`, `events/outbound`, `events/auto-sync`, `events/calendar.ics`
@@ -111,7 +115,7 @@ Authoritative list with comments: `.env.example`. Never commit real values.
 
 ## Testing
 
-See the table in PROCESS.md. Notes: `test:security` has 79 checks and no network; `test:smoke` uses real Gemini and can be flaky once; the demo isolation test fails if Demo Mode touches the network or database.
+See the table in PROCESS.md. Notes: `test:security` has 79 checks and no network; `test:signals`, `test:parts`, `test:contacts` and `test:bottlenecks` cover hiring signals, the four email parts, contacts/CSV/stage log and the Step 02 bottlenecks; `test:smoke` uses real Gemini and can be flaky once; the demo isolation test fails if Demo Mode touches the network or database.
 
 ## Conventions
 
@@ -125,6 +129,7 @@ See the table in PROCESS.md. Notes: `test:security` has 79 checks and no network
 
 Newest first. One to three lines per pushed change: date, what, why. Keep it free of secrets and personal data.
 
+- **2026-12-03**: Ankit review round on `audit-and-improvements`: live execution feed (new `StageLog` table, `/api/trace`, `LiveFeed`) for ICP parsing, Step 03 discovery and Step 06 partners; source badges on every insight; Step 01 fitment tips; narrowed outreach hiring signals (`Company.hiringSignals`); Step 02 sector bottlenecks and no pricing UI; Step 03 shortlist (`Company.outreachQueued`, `companies/shortlist`); Step 04 contact picker, CSV upload, four-part editing with `draft-email/section`, single review gate. Schema changes are additive only. New suites: `test:signals`, `test:parts`, `test:contacts`, `test:bottlenecks`.
 - **2026-12-03**: Added `docs/VISION.md`, `docs/PROCESS.md`, `docs/CONTEXT.md` and a root `CLAUDE.md` so collaborators (and their Claude) can load full project context from GitHub; added a docs-freshness check (`npm run docs:check`, CI). Documented new env vars `ICS_SECRET` and `APOLLO_DAILY_CALL_LIMIT` in `.env.example`.
 - **2026-12-03**: Security hardening and stability fixes from a full-codebase audit (commit `2c36373`): SSRF-safe fetching, atomic send claims with idempotency, same-origin check and CSP headers, spend caps and locks, input caps, CSV/ICS/URL hygiene, error boundaries, additive DB indexes, preview builds no longer touch the production database, 79-check `test:security` suite. Repo made public.
 - **Earlier**: Built the six-step workbench, isolated Demo Mode with verified legal-sector data, US TAM/SAM/SOM sizing (commit `77b74d9`), verified competitor facts and partner changes (commit `bb61dc0`). See `git log` for the full history.

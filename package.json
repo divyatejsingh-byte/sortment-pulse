@@ -25,6 +25,7 @@
     "test:smoke": "tsx scripts/smoke-test.ts",
     "test:security": "tsx scripts/test-security.ts",
     "test:signals": "tsx scripts/test-hiring-signals.ts",
+    "test:bottlenecks": "tsx scripts/test-bottlenecks.ts",
     "test:parts": "tsx scripts/test-email-parts.ts",
     "test:contacts": "tsx scripts/test-contacts.ts",
     "docs:check": "node scripts/check-docs.js"

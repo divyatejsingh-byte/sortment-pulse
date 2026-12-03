@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import OpportunityMap, { SectorStatus } from "./OpportunityMap";
 import SectorDialog, { Criteria } from "./SectorDialog";
 import MarketNarrative from "./MarketNarrative";
+import SectorBottlenecks from "./SectorBottlenecks";
+import { SourceBadge } from "./Provenance";
 import { CompanyAvatar } from "./Visuals";
 import { useDemo } from "./demo-context";
 import { SECTORS, sectorDef, servesSector, type SectorId } from "../lib/market-narrative";
@@ -108,7 +110,7 @@ function WhitespaceCard({ kicker, items }: { kicker: string; items: Item[] }) {
   const [top, ...rest] = items;
   return (
     <div className="card p-6">
-      <div className="eyebrow">{kicker}</div>
+      <div className="flex flex-wrap items-center gap-2"><span className="eyebrow">{kicker}</span><SourceBadge kind="estimate" source="AI summary of the stored rival pages" note="Written by AI from the rival websites and review comments we saved. The rivals named under an item are where the gap was seen; check them before relying on it." compact /></div>
       {top ? (
         <>
           <div className="mt-2 text-sm font-medium leading-snug text-ink">{top.title}</div>
@@ -290,6 +292,8 @@ export default function CompetitorTab({ setToast, onFilterVertical, onOpenSector
           <MarketNarrative sector={sector} onSector={setSector} readOnly={demo} version={narrativeVersion} setToast={setToast} />
         </div>
 
+        <SectorBottlenecks sector={sector} label={def.label} quotes={sectorRivals.flatMap((c) => c.reviewQuotes)} />
+
         {/* The one next step: open a rival. */}
         <section className="section" aria-label="Rivals in this sector">
           <h3 className="text-base font-semibold">Rivals in {def.label}</h3>
@@ -370,7 +374,7 @@ export default function CompetitorTab({ setToast, onFilterVertical, onOpenSector
 
           <Disclosure title="Market gaps in detail" hint={ws ? (ws.source === "gemini" ? `AI summary, ${ago(ws.synthesizedAt)}` : ws.source === "starter" ? "starting notes, unchecked" : "not written yet") : undefined}>
             {ws?.summary && ws.source !== "none" && <p className="mb-6 max-w-2xl text-sm text-body">{ws.summary}</p>}
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
               {WS_CARDS.map((c) => <WhitespaceCard key={c.key} kicker={c.kicker} items={ws?.[c.key] ?? []} />)}
             </div>
           </Disclosure>
@@ -449,14 +453,14 @@ export default function CompetitorTab({ setToast, onFilterVertical, onOpenSector
               </div>
 
               <div className="grid gap-6 sm:grid-cols-2">
-                <div className="card p-4"><div className="eyebrow mb-2">Strong points</div>
+                <div className="card p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="eyebrow">Strong points</span><SourceBadge kind="estimate" source="AI summary of their pages" compact /></div>
                   {open.strongPoints.length ? <ul className="list-disc space-y-1.5 pl-4 text-xs text-body">{open.strongPoints.map((p) => <li key={p}>{p}</li>)}</ul> : <p className="text-xs text-meta">No analysed data yet.</p>}</div>
-                <div className="card p-4"><div className="eyebrow mb-2">Weak points</div>
+                <div className="card p-4"><div className="mb-2 flex flex-wrap items-center gap-2"><span className="eyebrow">Weak points</span><SourceBadge kind="estimate" source="AI summary of their pages and reviews" compact /></div>
                   {open.weakPoints.length ? <ul className="list-disc space-y-1.5 pl-4 text-xs text-body">{open.weakPoints.map((p) => <li key={p}>{p}</li>)}</ul> : <p className="text-xs text-meta">No analysed data yet.</p>}</div>
               </div>
 
               <div>
-                <div className="eyebrow mb-2">What customers complain about</div>
+                <div className="mb-2 flex flex-wrap items-center gap-2"><span className="eyebrow">What customers complain about</span><SourceBadge kind="verified" source="Review and community sites (each quote is linked)" note="Copied word for word from a page we found. Open the link under a quote to check it." compact /></div>
                 {open.reviewQuotes.length ? (
                   <div className="space-y-3">{open.reviewQuotes.map((q, i) => (
                     <blockquote key={i} className="rounded-lg bg-slate-50 p-3 text-xs text-body">
@@ -472,7 +476,7 @@ export default function CompetitorTab({ setToast, onFilterVertical, onOpenSector
               </div>
 
               <div>
-                <div className="eyebrow mb-2">Case studies</div>
+                <div className="mb-2 flex flex-wrap items-center gap-2"><span className="eyebrow">Case studies</span><SourceBadge kind="verified" source="The competitor's own customer pages" note="Listed on their own site. The outcome is their claim, not something we measured." compact /></div>
                 {open.caseStudies.length ? (
                   <table className="w-full text-left text-xs"><thead><tr><th className="py-1">Client</th><th>Vertical</th><th>Claimed outcome</th></tr></thead>
                     <tbody>{open.caseStudies.map((c, i) => (

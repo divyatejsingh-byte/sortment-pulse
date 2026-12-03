@@ -57,7 +57,7 @@ Preview builds (any non-`main` branch) skip the database change step on purpose,
 | Typecheck | `npm run typecheck` | Must have no errors |
 | Production build | `npm run build` | Also type-checks the scripts folder |
 | Security tests | `npm run test:security` | 79 checks, no network |
-| Other suites | `npm run test:partners`, `test:discover`, `test:events`, `test:icp`, `test:narrative`, `test:outreach`, `test:demo`, `test:friendly` | All use throwaway SQLite files and mock every external service |
+| Other suites | `npm run test:partners`, `test:discover`, `test:events`, `test:icp`, `test:narrative`, `test:outreach`, `test:signals`, `test:parts`, `test:contacts`, `test:bottlenecks`, `test:demo`, `test:friendly` | All use throwaway SQLite files and mock every external service |
 | Smoke test | `npm run test:smoke` | Uses the **network** and real Gemini; can fail once if Gemini misses a figure, so re-run before treating it as broken |
 
 There is no linter configured. `npm run test:friendly` checks plain-language copy and that screens contain no hard-coded hex colours (colours come from the theme).

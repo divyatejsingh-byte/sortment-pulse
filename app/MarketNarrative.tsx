@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SECTORS, ageText, type Narrative, type NarrativePart, type SectorId } from "../lib/market-narrative";
 import { safeUrl } from "@/lib/safe-url";
+import { SourceBadge } from "./Provenance";
 
 interface Reply { narrative: Narrative; generatedAt: string | null; cached: boolean; stale: boolean; gemini: boolean; cacheError?: string }
 
@@ -110,6 +111,9 @@ function Part({ index, part, faded }: { index: number; part: NarrativePart; fade
       <div className="flex items-center gap-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-white" aria-hidden>{index}</span>
         <h3 className="text-base font-semibold"><span className="sr-only">{index}. </span>{CARD_TITLE[part.id] ?? part.title}</h3>
+        {!part.empty && (part.id === "weaknesses" && part.basedOn.some((b) => b.url)
+          ? <SourceBadge kind="verified" source="Linked review and community comments" note="The weaknesses named here come from stored comments; each one is linked under Based on." compact />
+          : <SourceBadge kind="estimate" source={part.id === "rivals" ? "Rival sectors read from their sites, summarised by AI" : "Written from your saved ICP and rival data"} note="This is a summary, not a quote. The Based on list shows what it was written from." compact />)}
       </div>
 
       {part.empty ? (
