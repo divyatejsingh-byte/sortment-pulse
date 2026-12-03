@@ -15,10 +15,10 @@ export interface Segment { text: string; part: 1 | 2 | 3 | 4 | null }
 export interface RubricResult { parts: RubricPart[]; segments: Segment[]; issues: string[]; words: number }
 
 export const PART_META: { id: 1 | 2 | 3 | 4; key: PartKey; label: string; rule: string }[] = [
-  { id: 1, key: "hook", label: "News Hook", rule: "Opens with something real and recent about this company (a new office, a hire, a merger, a technology change). Never a generic opener." },
+  { id: 1, key: "hook", label: "Company Hook", rule: "Opens with something real and recent about this company (a new office, a hire, a merger, a technology change). Never a generic opener." },
   { id: 2, key: "peer", label: "Industry Trend", rule: "Connects that news to a trend that mid-sized firms in their field are facing." },
   { id: 3, key: "value", label: "Sortment Value", rule: "One or two sentences: Sortment puts the data they already have to work without SQL or engineers, and partner sign-off stays in place." },
-  { id: 4, key: "cta", label: "Quick Ask", rule: "Asks for a short 15-minute chat or a walkthrough, not a hard sales pitch." },
+  { id: 4, key: "cta", label: "Meeting Request", rule: "Asks for a short 15-minute chat or a walkthrough, not a hard sales pitch." },
 ];
 
 const GENERIC_OPENER = /\b(hope (this|you)|i hope|trust (this|you)|hope all is well|my name is|i('| a)m reaching out|i wanted to (reach out|introduce)|reaching out (to|because)|quick (question|intro))\b/i;

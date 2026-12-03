@@ -44,7 +44,7 @@ const css = readFileSync(path.join(root, "app/globals.css"), "utf8");
 const colours: Record<string, string> = { icp: "79 70 229", market: "124 58 237", pipeline: "5 150 105", outreach: "234 88 12", events: "2 132 199", partners: "13 148 136" };
 for (const [id, rgb] of Object.entries(colours)) check(`step '${id}' has its own accent ${rgb}`, new RegExp(`\\[data-step="${id}"\\][^}]*--accent: ${rgb}`).test(css));
 check("six numbered steps in order 01..06", STEPS.filter((s) => s.n).map((s) => s.n).join(",") === "01,02,03,04,05,06");
-check("the email parts use the friendly names", PART_META.map((m) => m.label).join("|") === "News Hook|Industry Trend|Sortment Value|Quick Ask");
+check("the email parts use the friendly names", PART_META.map((m) => m.label).join("|") === "Company Hook|Industry Trend|Sortment Value|Meeting Request");
 const files = readdirSync(path.join(root, "app")).filter((f) => /\.tsx$/.test(f));
 const BANNED: [RegExp, string][] = [[/Raw parameters/i, "Raw parameters"], [/ICP Config/, "ICP Config"], [/HITL/, "HITL"], [/Queue Dispatch/i, "Queue Dispatch"], [/Grounding Citations/i, "Grounding Citations"], [/Scraper Signals/i, "Scraper Signals"], [/>\s*Deduplicated\s*</i, "Deduplicated badge"], [/>\s*Enriched\s*</i, "Enriched badge"]];
 for (const [re, label] of BANNED) {

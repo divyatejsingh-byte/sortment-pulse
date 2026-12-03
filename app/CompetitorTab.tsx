@@ -50,7 +50,7 @@ function until(iso: string | null): string {
 
 const THEME_LABEL: Record<string, string> = {
   steep_learning_curve: "Steep learning curve", implementation_time: "Long implementation", shelfware: "Unused features / shelfware",
-  pricing_overages: "Pricing overages / contracts", syncing_issues: "Syncing issues", poor_deliverability: "Poor deliverability",
+  pricing_overages: "Contract terms and overages", syncing_issues: "Syncing issues", poor_deliverability: "Poor deliverability",
 };
 const SOURCE_BADGE: Record<string, { label: string; cls: string; title: string }> = {
   starter: { label: "starting guess, unchecked", cls: "pill-warn", title: "Ideas from your brief. Refresh to back them up with real website pages and reviews." },
@@ -97,10 +97,9 @@ function Disclosure({ title, hint, children }: { title: string; hint?: string; c
   );
 }
 
-const WS_CARDS: { key: keyof Pick<Whitespace, "underservedSegments" | "unmetProductGaps" | "pricingModelGaps" | "recommendedGtmWedges">; kicker: string }[] = [
+const WS_CARDS: { key: keyof Pick<Whitespace, "underservedSegments" | "unmetProductGaps" | "recommendedGtmWedges">; kicker: string }[] = [
   { key: "underservedSegments", kicker: "Underserved segment" },
   { key: "unmetProductGaps", kicker: "Unmet product gap" },
-  { key: "pricingModelGaps", kicker: "Pricing model gap" },
   { key: "recommendedGtmWedges", kicker: "Recommended GTM wedge" },
 ];
 
@@ -336,7 +335,7 @@ export default function CompetitorTab({ setToast, onFilterVertical, onOpenSector
             <div className="mt-4 overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr><th className="py-2 pr-4">Competitor</th><th className="pr-4">Sectors served</th><th className="pr-4">Type</th><th className="pr-4">Pricing</th><th className="pr-4">Main weakness (from reviews)</th><th className="pr-4">Opening</th><th /></tr>
+                  <tr><th className="py-2 pr-4">Competitor</th><th className="pr-4">Sectors served</th><th className="pr-4">Type</th><th className="pr-4">Main weakness (from reviews)</th><th className="pr-4">Opening</th><th /></tr>
                 </thead>
                 <tbody>
                   {data.competitors.filter((c) => inGroup(c.sectorsServed, sectorFilter)).map((c) => {
@@ -358,7 +357,6 @@ export default function CompetitorTab({ setToast, onFilterVertical, onOpenSector
                         </td>
                         <td className="max-w-[220px] pr-4 text-xs text-body">{c.sectorsServed.length ? c.sectorsServed.join(", ") : <span className="text-meta">not yet identified</span>}</td>
                         <td className="pr-4 text-xs text-body">{data.categories[c.category] ?? c.category}</td>
-                        <td className="max-w-[220px] pr-4 text-xs text-body">{c.pricingModelSummary ?? "–"}</td>
                         <td className="max-w-[220px] pr-4 text-xs text-body">{c.weakPoints[0] ?? "–"}</td>
                         <td className="pr-4"><ScoreBar score={c.whitespaceScore} /></td>
                         <td className="text-right"><button onClick={(e) => { e.stopPropagation(); rescrape(c.id); }} disabled={busy || running} className="btn-secondary px-2.5 py-1 text-xs">Refresh</button></td>
@@ -448,7 +446,6 @@ export default function CompetitorTab({ setToast, onFilterVertical, onOpenSector
 
               <div className="grid gap-6 sm:grid-cols-2">
                 <div><div className="eyebrow mb-1.5">Who they sell to</div><p className="text-xs text-body">{open.targetIcpSummary ?? "–"}</p></div>
-                <div><div className="eyebrow mb-1.5">Pricing</div><p className="text-xs text-body">{open.pricingModelSummary ?? "–"}</p></div>
               </div>
 
               <div className="grid gap-6 sm:grid-cols-2">
