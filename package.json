@@ -23,7 +23,8 @@
     "test:friendly": "tsx scripts/test-friendly.ts",
     "test:sizing": "tsx scripts/test-market-sizing.ts",
     "test:smoke": "tsx scripts/smoke-test.ts",
-    "test:security": "tsx scripts/test-security.ts"
+    "test:security": "tsx scripts/test-security.ts",
+    "docs:check": "node scripts/check-docs.js"
   },
   "dependencies": {
     "@google/genai": "^1.0.0",

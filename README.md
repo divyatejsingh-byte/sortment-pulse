@@ -2,6 +2,8 @@
 
 Next.js (App Router) + Prisma/SQLite + Gemini + Hunter.io + Resend, with a human-in-the-loop review workbench.
 
+> **New here (or using an AI assistant)?** Start with [`CLAUDE.md`](CLAUDE.md), then [`docs/VISION.md`](docs/VISION.md) (why), [`docs/PROCESS.md`](docs/PROCESS.md) (how we work) and [`docs/CONTEXT.md`](docs/CONTEXT.md) (how it is built, plus a change log). They are kept current with every change.
+
 ## Run
 
 ```bash

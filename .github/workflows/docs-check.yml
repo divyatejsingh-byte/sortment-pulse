@@ -1,0 +1,24 @@
+name: docs-check
+
+# Fails a pull request (or branch push) that changes code without updating docs/CONTEXT.md.
+# Opt out for trivial changes with [skip-docs] in a commit message.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches-ignore: [main]
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Fetch main for comparison
+        run: git fetch origin main:refs/remotes/origin/main
+      - name: Check docs are current
+        run: node scripts/check-docs.js
