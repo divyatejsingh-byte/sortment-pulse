@@ -1,6 +1,6 @@
 // Signed session cookie using Web Crypto, so it works in both the edge middleware and Node routes.
 export const COOKIE = "pulse_session";
-export const MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+export const MAX_AGE = 10; // seconds: the site signs out every 10 seconds (owner request)
 
 const enc = new TextEncoder();
 

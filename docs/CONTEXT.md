@@ -70,7 +70,7 @@ All require a signed-in session (middleware) except those listed under Auth. Bod
 
 ## Security model (what is enforced where)
 
-- **Sessions**: `pulse_session` cookie, HMAC-signed with `AUTH_SECRET` (`lib/session.ts`, Web Crypto so it runs on the edge), 7 days, `SameSite=Lax`. Login needs an email in `AUTH_ALLOWED_EMAILS` and the shared `AUTH_PASSWORD`. If either or the secret is missing, login is disabled (fail closed). Login and password-reset are rate-limited per instance (`lib/ratelimit.ts`).
+- **Sessions**: `pulse_session` cookie, HMAC-signed with `AUTH_SECRET` (`lib/session.ts`, Web Crypto so it runs on the edge), 10 seconds, `SameSite=Lax`. Login needs an email in `AUTH_ALLOWED_EMAILS` and the shared `AUTH_PASSWORD`. If either or the secret is missing, login is disabled (fail closed). Login and password-reset are rate-limited per instance (`lib/ratelimit.ts`).
 - **Middleware** (`middleware.ts`): everything needs a session except `/login`, `/api/auth/*`, `/api/cron/*`, `/api/competitors/auto-sync`, `/api/events/auto-sync` (own secret check) and `/api/events/calendar.ics` (token). It also rejects state-changing `/api` requests whose `Origin` is a different site.
 - **Cron auth** (`lib/cronauth.ts`): `GET` needs `Authorization: Bearer $CRON_SECRET` (or `x-cron-secret`); a browser session counts only for non-GET. Long jobs chain themselves in chunks (`chainNext`) to fit serverless time limits.
 - **Outbound fetch safety** (`lib/safe-fetch.ts`): blocks private, loopback and link-local addresses, follows at most 5 redirects re-checking each hop, caps responses at 2 MB. Known gap: DNS rebinding.
@@ -128,6 +128,8 @@ See the table in PROCESS.md. Notes: `test:security` has 79 checks and no network
 ## Change log
 
 Newest first. One to three lines per pushed change: date, what, why. Keep it free of secrets and personal data.
+
+- 2026-12-15: Session cookie and token now last 10 seconds (`MAX_AGE` in `lib/session.ts`); `app/page.tsx` polls `/api/auth/me` every 2s and redirects to `/login` on 401. Requested by the owner so the site re-prompts for sign-in every 10 seconds.
 
 - **2026-12-03**: Review fixes on `audit-and-improvements`: Step 04 `Rewrite Section` now merges into the latest parts (no lost edits, dropped if you moved to another company); ICP assist returns the parsed rules even if Census mapping fails (`census: null`); partner live-feed stages are always closed as failed on error (no stuck spinner). `test:contacts` covers the partner stages.
 - **2026-12-03**: Ankit review round on `audit-and-improvements`: live execution feed (new `StageLog` table, `/api/trace`, `LiveFeed`) for ICP parsing, Step 03 discovery and Step 06 partners; source badges on every insight; Step 01 fitment tips; narrowed outreach hiring signals (`Company.hiringSignals`); Step 02 sector bottlenecks and no pricing UI; Step 03 shortlist (`Company.outreachQueued`, `companies/shortlist`); Step 04 contact picker, CSV upload, four-part editing with `draft-email/section`, single review gate. Schema changes are additive only. New suites: `test:signals`, `test:parts`, `test:contacts`, `test:bottlenecks`.
