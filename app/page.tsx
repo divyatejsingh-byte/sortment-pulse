@@ -27,8 +27,14 @@ export default function Home() {
     const read = () => { const p = parseHash(); setModeState(p.mode); setStepState(p.step); };
     read();
     window.addEventListener("popstate", read);
-    fetch("/api/auth/me").then((r) => (r.ok ? r.json() : null)).then((j) => j && setMe(j.email)).catch(() => {});
-    return () => window.removeEventListener("popstate", read);
+    // Sessions last 10 seconds (lib/session.ts), so poll and send an expired session back to sign-in.
+    const check = () => fetch("/api/auth/me").then((r) => {
+      if (r.status === 401) { window.location.href = "/login"; return null; }
+      return r.ok ? r.json() : null;
+    }).then((j) => j && setMe(j.email)).catch(() => {});
+    check();
+    const t = setInterval(check, 2000);
+    return () => { window.removeEventListener("popstate", read); clearInterval(t); };
   }, []);
 
   const go = useCallback((m: Mode, s: StepId) => {

@@ -179,7 +179,7 @@ Set these in `.env` (and in the Vercel project's environment variables when host
 | `AUTH_PASSWORD` | The shared password |
 | `AUTH_SECRET` | 32+ random characters that sign the session cookie |
 
-If any of these is missing, login is switched off (it never falls back to a default). Sessions last 7 days; sign out is in the navbar. Wrong guesses are rate-limited (10 per IP and 5 per email per 15 minutes).
+If any of these is missing, login is switched off (it never falls back to a default). Sessions last 10 seconds, then you are sent back to sign in; sign out is in the navbar. Wrong guesses are rate-limited (10 per IP and 5 per email per 15 minutes).
 
 ### Forgot password (no Resend needed)
 
