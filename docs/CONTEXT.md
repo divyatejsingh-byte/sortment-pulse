@@ -33,7 +33,7 @@
 ## The product, step by step
 
 1. **Define ICP** (`IcpChat`, `ConfigTab`, `lib/icp.ts`, `lib/icp-assist.ts`): the ICP is a set of weighted metrics, disqualifiers and a threshold stored in `IcpConfig`. The user can describe it in plain English; Gemini turns it into rules. Default ICP (`config/icp-rules.ts`): US firms in Accounting, Taxation, Legal and Compliance, 50 to 2,500 employees, over $20M revenue. A US market-size card (TAM, SAM, SOM) is computed from Census SUSB data (`lib/us-market-sizing.ts`, `scripts/build-susb.ts`) and labelled as an estimate.
-2. **Market & Competitors** (`CompetitorTab`, `lib/competitors.ts`, `lib/market-narrative.ts`): competitor profiles scraped from their sites plus review mining via Serper, a "whitespace" analysis, and an AI market narrative. Refreshed daily by cron.
+2. **Market & Competitors** (`CompetitorTab`, `lib/competitors.ts`, `lib/market-narrative.ts`; the industry opportunity map `OpportunityMap` adds the ranked **Attack order** from `lib/sector-opportunity.ts`): competitor profiles scraped from their sites plus review mining via Serper, a "whitespace" analysis, and an AI market narrative. Refreshed daily by cron.
 3. **Target Pipeline** (`PipelineStep`, `lib/pipeline.ts`, `lib/scraper.ts`, `lib/analyze.ts`, `lib/queue.ts`, `lib/discover.ts`): companies enter by discovery (Hunter Discover first, Serper as a capped fallback), industry searches (`SectorPage`), CSV or custom entry. Each is scraped, facts extracted (two stages: neutral facts, then ICP scoring 0 to 100), and shortlisted or rejected. Scraping runs through a queue (`ScrapeQueue`) and a daily batch.
 4. **Direct Outreach** (`OutreachStep`, `lib/draft.ts`, `lib/enrichment-waterfall.ts`, `lib/hunter.ts`, `/api/send`): contact lookup runs Hunter first and Apollo as a fallback, only for companies that pass the ICP gate and only once per domain. Gemini drafts an email grounded in evidence; a person edits and approves; the send route emails through Resend.
 5. **Events & Seminars** (`EventsTab`, `lib/event-miner.ts`, `lib/event-priority.ts`, `lib/ics.ts`): industry events mined and prioritised, with a calendar feed (`/api/events/calendar.ics`, token-protected) and a daily auto-sync.
@@ -115,7 +115,7 @@ Authoritative list with comments: `.env.example`. Never commit real values.
 
 ## Testing
 
-See the table in PROCESS.md. Notes: `test:security` has 79 checks and no network; `test:signals`, `test:parts`, `test:contacts` and `test:bottlenecks` cover hiring signals, the four email parts, contacts/CSV/stage log and the Step 02 bottlenecks; `test:smoke` uses real Gemini and can be flaky once; the demo isolation test fails if Demo Mode touches the network or database.
+See the table in PROCESS.md. Notes: `test:security` has 79 checks and no network; `test:signals`, `test:parts`, `test:contacts` and `test:bottlenecks` and `test:attack` (attack order) cover hiring signals, the four email parts, contacts/CSV/stage log and the Step 02 bottlenecks; `test:smoke` uses real Gemini and can be flaky once; the demo isolation test fails if Demo Mode touches the network or database.
 
 ## Conventions
 
@@ -128,6 +128,8 @@ See the table in PROCESS.md. Notes: `test:security` has 79 checks and no network
 ## Change log
 
 Newest first. One to three lines per pushed change: date, what, why. Keep it free of secrets and personal data.
+
+- 2026-12-18: Opportunity map gets an **Attack order** (`lib/sector-opportunity.ts`, `app/AttackOrder.tsx`, `npm run test:attack`) from the Dec 4 advisor call: per industry a red/amber/grey verdict, Census firm count, where the revenue sits (top-20% share), ability-to-pay by size band with a start band, IT-buyer flag, "no competition" shown as a demand risk, and a strategy to test. Only accounting and law have Census counts; others say "not sized". Revenue pool and can-pay are modelled (thresholds in `ASSUMPTIONS`); IT-buyer is an analyst hypothesis.
 
 - 2026-12-15: Session cookie and token now last 10 seconds (`MAX_AGE` in `lib/session.ts`); `app/page.tsx` polls `/api/auth/me` every 2s and redirects to `/login` on 401. Requested by the owner so the site re-prompts for sign-in every 10 seconds.
 

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { CompetitorLite, computeMap, FIT_FACTORS, NicheResult } from "../config/industry-map";
+import AttackOrder from "./AttackOrder";
 
 const TIER = {
   open: { label: "Open", bg: "bg-emerald-600", fill: "fill-emerald-600", text: "text-emerald-700", pill: "pill-ok", desc: "Good fit, little competition" },
@@ -107,6 +108,8 @@ export default function OpportunityMap({ competitors, onFilterVertical, searches
         <b className="text-accent-text">{open.length} open industries</b> out of {niches.length}; {untapped.length} have <b>no tracked competitor at all</b>:{" "}
         {untapped.slice(0, 6).map((n) => n.label.replace(/ \(.*\)/, "")).join(", ")}{untapped.length > 6 ? ` +${untapped.length - 6} more` : ""}.
       </div>
+
+      <AttackOrder niches={niches} />
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
         <div className="rounded-2xl border bg-surface p-2">
