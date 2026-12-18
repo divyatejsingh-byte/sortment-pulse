@@ -35,5 +35,8 @@ check("competitors lower the accounting score", crowded.score < acc.score, `${cr
 check("every row has a strategy hypothesis", rows.every((r) => r.hypothesis.length > 40));
 check("no invented dollar or percent figures in hypotheses", rows.every((r) => !/[$%]/.test(r.hypothesis)));
 
+check("every row has a three-step touch plan, evangelist first, decision-maker last", rows.every((r) => r.touches.length === 3 && /Evangelist/.test(r.touches[0].step) && /Decision/.test(r.touches[2].step)));
+check("touch plans say a person approves messages", rows.every((r) => !/auto-?send|automatically send/i.test(JSON.stringify(r.touches))));
+
 console.log(failures.length ? `\n${failures.length} FAILED, ${passed} passed:\n - ${failures.join("\n - ")}` : `\nAll ${passed} checks passed.`);
 process.exit(failures.length ? 1 : 0);

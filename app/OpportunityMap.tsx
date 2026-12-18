@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { CompetitorLite, computeMap, FIT_FACTORS, NicheResult } from "../config/industry-map";
 import AttackOrder from "./AttackOrder";
+import UnitEconomics from "./UnitEconomics";
+import ExperimentLog, { useExperiments } from "./ExperimentLog";
 
 const TIER = {
   open: { label: "Open", bg: "bg-emerald-600", fill: "fill-emerald-600", text: "text-emerald-700", pill: "pill-ok", desc: "Good fit, little competition" },
@@ -74,6 +76,7 @@ export default function OpportunityMap({ competitors, onFilterVertical, searches
   onOpenSector?: (key: string) => void;
 }) {
   const niches = useMemo(() => computeMap(competitors), [competitors]);
+  const exp = useExperiments();
   const withSectors = competitors.filter((c) => c.sectorsServed.length > 0).length;
   const [sel, setSel] = useState<string>("");
   const cur = niches.find((n) => n.key === sel) ?? niches[0];
@@ -109,7 +112,9 @@ export default function OpportunityMap({ competitors, onFilterVertical, searches
         {untapped.slice(0, 6).map((n) => n.label.replace(/ \(.*\)/, "")).join(", ")}{untapped.length > 6 ? ` +${untapped.length - 6} more` : ""}.
       </div>
 
-      <AttackOrder niches={niches} />
+      <AttackOrder niches={niches} learned={exp.learned} />
+      <ExperimentLog rows={exp.rows} error={exp.error} reload={exp.reload} />
+      <UnitEconomics />
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
         <div className="rounded-2xl border bg-surface p-2">

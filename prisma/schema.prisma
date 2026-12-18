@@ -453,3 +453,22 @@ model StageLog {
   @@index([createdAt])
   @@map("stage_log")
 }
+
+// ---- Learning loop: one row per outreach experiment (a strategy tried on an industry) with hand-entered results. Additive. ----
+model Experiment {
+  id          String   @id @default(cuid())
+  industryKey String // matches a key in config/industry-map.ts
+  title       String
+  hypothesis  String
+  status      String   @default("running") // running | done
+  sent        Int      @default(0) // touches sent (a person approved each one)
+  replies     Int      @default(0)
+  calls       Int      @default(0)
+  deals       Int      @default(0)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([industryKey])
+  @@map("experiments")
+}
