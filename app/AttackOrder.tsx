@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { FIT_FACTORS, type NicheResult } from "../config/industry-map";
 import { ASSUMPTIONS, attackOrder, type Verdict } from "../lib/sector-opportunity";
+import type { IndustryLearning } from "../lib/experiment-stats";
 import { SourceBadge } from "./Provenance";
 
 const V: Record<Verdict, { label: string; chip: string; dot: string }> = {
@@ -14,7 +15,7 @@ const IT = { likely: "Likely", sometimes: "Sometimes", rare: "Rare" } as const;
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 /** The opportunity map as a ranked list: red = attack first, with the sizing, fit checks, risks and a strategy hypothesis for each industry. */
-export default function AttackOrder({ niches }: { niches: NicheResult[] }) {
+export default function AttackOrder({ niches, learned = {} }: { niches: NicheResult[]; learned?: Record<string, IndustryLearning> }) {
   const rows = useMemo(() => attackOrder(niches, FIT_FACTORS), [niches]);
   const count = (v: Verdict) => rows.filter((r) => r.verdict === v).length;
 
@@ -95,6 +96,18 @@ export default function AttackOrder({ niches }: { niches: NicheResult[] }) {
               </ul>
             )}
             <p className="mt-3 text-xs leading-relaxed text-slate-700"><b className="text-ink">Strategy to test:</b> {r.hypothesis}</p>
+            <details className="mt-2 text-xs text-slate-700">
+              <summary className="cursor-pointer font-medium text-accent-text">Touch plan: who to reach, in what order</summary>
+              <ol className="mt-2 space-y-1.5">
+                {r.touches.map((t) => (
+                  <li key={t.step} className="rounded-xl border bg-surface px-3 py-2"><b className="text-ink">{t.step}</b> <span className="text-meta">({t.when})</span><br />{t.who}. {t.how}.</li>
+                ))}
+              </ol>
+              <p className="mt-1 text-[11px] text-meta">A person approves every message before it goes out. Real names and addresses come from Step 04.</p>
+            </details>
+            {learned[r.niche.key] && (
+              <p className="mt-2 text-xs text-slate-700"><b className="text-ink">What we have logged:</b> {learned[r.niche.key].sent} sent, {learned[r.niche.key].replies} replied{learned[r.niche.key].enough ? "" : " (too early to judge)"}.</p>
+            )}
           </div>
         ))}
       </div>

@@ -76,6 +76,7 @@ function sizeCensus(sector: SectorId): CensusSizing | null {
 }
 
 export type Verdict = "attack" | "test" | "hold";
+export interface Touch { step: string; who: string; how: string; when: string }
 export interface AttackRow {
   niche: NicheResult;
   census: CensusSizing | null;
@@ -85,6 +86,17 @@ export interface AttackRow {
   score: number;
   verdict: Verdict;
   hypothesis: string;
+  /** Persona-layered touch plan: the champion first, then the people around them, then the decision-maker. */
+  touches: Touch[];
+}
+
+/** Multi-touch plan from the advisor call. Roles are generic on purpose: the real names come from Step 04, and a person approves every message. */
+function touchPlan(itBuyer: ItBuyer): Touch[] {
+  return [
+    { step: "1. Evangelist", who: "The person who feels the pain most, usually a marketing or operations lead", how: "A short LinkedIn message about one problem you can see in their data", when: "First" },
+    { step: "2. Influencers", who: itBuyer === "rare" ? "Operations and finance leads around the evangelist" : "The IT or data lead and other people on their team", how: "Light-touch ads or a short note, so the topic comes up inside the firm before any pitch", when: "If the evangelist has not replied" },
+    { step: "3. Decision-maker", who: "The owner, managing partner or head of the firm", how: "A short, specific email that closes the loop, ideally after the team has already heard of it", when: "Last, once the topic is warm" },
+  ];
 }
 
 const STRONGEST: Record<string, string> = {
@@ -117,8 +129,8 @@ export function attackOrder(niches: NicheResult[], factors: readonly { label: st
     const best = n.fit.map((v, i) => ({ v, label: factors[i].label })).sort((a, b) => b.v - a.v)[0];
     const parts = [`Lead with ${STRONGEST[best.label] ?? best.label.toLowerCase()}, working on top of ${n.stack.slice(0, 3).join(", ")} with nothing to move.`];
     if (census?.entry) parts.push(`Start with ${census.entry.label} firms (${census.entry.firms.toLocaleString("en-US")} in the US).`);
-    parts.push(demandEvidenced ? "Test one pricing hook and one data hook side by side, and log which gets replies." : "Run a small test batch first to see if anyone responds before building more.");
-    return { niche: n, census, itBuyer, risks, score, verdict, hypothesis: parts.join(" ") };
+    parts.push(demandEvidenced ? "Run two or three strategies side by side (a pricing hook timed a few months before their renewal if you know it, a data hook, and a news hook) and log which gets replies." : "Run a small test batch first to see if anyone responds before building more.");
+    return { niche: n, census, itBuyer, risks, score, verdict, hypothesis: parts.join(" "), touches: touchPlan(itBuyer) };
   });
   return rows.sort((a, b) => b.score - a.score || b.niche.fitScore - a.niche.fitScore);
 }
