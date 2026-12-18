@@ -1,6 +1,6 @@
 /** Attack order (opportunity map): rules, honesty about unsized industries, and the Census-backed sizing. No network, no database. */
 import { NICHES, FIT_FACTORS, computeMap } from "../config/industry-map";
-import { ASSUMPTIONS, CENSUS_OF, IT_BUYER, attackOrder } from "../lib/sector-opportunity";
+import { ASSUMPTIONS, CENSUS_OF, IT_BUYER, attackCsv, attackOrder, nextMove } from "../lib/sector-opportunity";
 
 let passed = 0;
 const failures: string[] = [];
@@ -37,6 +37,16 @@ check("no invented dollar or percent figures in hypotheses", rows.every((r) => !
 
 check("every row has a three-step touch plan, evangelist first, decision-maker last", rows.every((r) => r.touches.length === 3 && /Evangelist/.test(r.touches[0].step) && /Decision/.test(r.touches[2].step)));
 check("touch plans say a person approves messages", rows.every((r) => !/auto-?send|automatically send/i.test(JSON.stringify(r.touches))));
+
+const csv = attackCsv(rows).split("\n");
+check("CSV has a header plus one line per industry", csv.length === rows.length + 1);
+check("CSV leaves unsized industries blank rather than guessing", csv.slice(1).filter((l) => l.includes('"","","",')).length >= 1);
+const evil = attackCsv([{ ...rows[0], niche: { ...rows[0].niche, label: "=HYPERLINK(\"x\")" } }]);
+check("CSV neutralises spreadsheet formulas", evil.includes("\"'=HYPERLINK"));
+const mv = nextMove(rows, {});
+check("next move names the top industry and says nothing is logged yet", mv.length >= 2 && mv[0].includes(rows[0].niche.label) && /Nothing is logged/.test(mv[mv.length - 1]));
+check("next move reflects logged results", /too early/.test(nextMove(rows, { [rows[0].niche.key]: { industryKey: rows[0].niche.key, experiments: 1, sent: 5, replies: 1, calls: 0, deals: 0, replyRate: 0.2, enough: false } }).join(" ")));
+check("next move copes with no candidates", nextMove(rows.map((r) => ({ ...r, verdict: "hold" as const })), {}).length === 1);
 
 console.log(failures.length ? `\n${failures.length} FAILED, ${passed} passed:\n - ${failures.join("\n - ")}` : `\nAll ${passed} checks passed.`);
 process.exit(failures.length ? 1 : 0);
