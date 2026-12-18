@@ -13,7 +13,7 @@ const FIELDS: { key: keyof FunnelInput; label: string; hint: string; prefix?: st
 ];
 
 /** Does the funnel pay back? Starts from the advisor's example; every figure is typed in by you, nothing here is Sortment data. */
-export default function UnitEconomics() {
+export default function UnitEconomics({ logged }: { logged?: { sent: number; calls: number; deals: number } }) {
   const [v, setV] = useState<Record<keyof FunnelInput, string>>({ costPerEmail: "10", emails: "1000", calls: "10", deals: "1", dealValue: "10000" });
   const r = useMemo(() => funnelCheck(Object.fromEntries(FIELDS.map((f) => [f.key, v[f.key].trim() === "" ? NaN : Number(v[f.key])])) as unknown as FunnelInput), [v]);
 
@@ -21,6 +21,11 @@ export default function UnitEconomics() {
     <div className="mt-5 rounded-2xl border bg-surface p-5">
       <h4 className="text-sm font-semibold text-ink">Does the funnel pay back?</h4>
       <p className="mt-1 max-w-3xl text-sm leading-relaxed text-meta">A quick check before you spend on enrichment. The numbers start as the advisor&apos;s example ({usd(EXAMPLE.costPerEmail)} per email, {EXAMPLE.emails.toLocaleString("en-US")} emails, {EXAMPLE.calls} calls, {EXAMPLE.deals} deal). Replace them with your own.</p>
+      {logged && logged.sent > 0 && (
+        <button onClick={() => setV({ ...v, emails: String(logged.sent), calls: String(logged.calls), deals: String(logged.deals) })} className="btn-secondary mt-3 px-3 py-1.5 text-xs">
+          Use my logged results ({logged.sent} sent, {logged.calls} calls, {logged.deals} deals)
+        </button>
+      )}
       <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {FIELDS.map((f) => (
           <label key={f.key} className="block text-xs" title={f.hint}>

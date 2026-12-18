@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { FIT_FACTORS, type NicheResult } from "../config/industry-map";
-import { ASSUMPTIONS, attackOrder, type Verdict } from "../lib/sector-opportunity";
+import { ASSUMPTIONS, attackCsv, attackOrder, nextMove, type Verdict } from "../lib/sector-opportunity";
 import type { IndustryLearning } from "../lib/experiment-stats";
 import { SourceBadge } from "./Provenance";
 
@@ -18,6 +18,13 @@ const pct = (n: number) => `${Math.round(n * 100)}%`;
 export default function AttackOrder({ niches, learned = {} }: { niches: NicheResult[]; learned?: Record<string, IndustryLearning> }) {
   const rows = useMemo(() => attackOrder(niches, FIT_FACTORS), [niches]);
   const count = (v: Verdict) => rows.filter((r) => r.verdict === v).length;
+  const move = useMemo(() => nextMove(rows, learned), [rows, learned]);
+  function download() {
+    const url = URL.createObjectURL(new Blob([attackCsv(rows)], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "sortment-attack-order.csv"; a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="mt-5 rounded-2xl border bg-surface p-5">
@@ -28,9 +35,15 @@ export default function AttackOrder({ niches, learned = {} }: { niches: NicheRes
             Each industry ranked by opportunity, then checked for size, ability to pay and whether anyone is likely to buy. <b className="text-slate-700">Red</b> means go first, <b className="text-slate-700">amber</b> means test before you commit, <b className="text-slate-700">grey</b> means hold. &quot;No competition&quot; counts as a risk, not a win, until demand is shown.
           </p>
         </div>
-        <div className="ml-auto flex flex-wrap gap-2 text-xs">
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-xs">
           {(Object.keys(V) as Verdict[]).map((v) => <span key={v} className={`pill ${V[v].chip}`}>{V[v].label} · {count(v)}</span>)}
+          <button onClick={download} className="btn-secondary px-3 py-1 text-xs" title="Opens in Excel or Google Sheets">Download CSV</button>
         </div>
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-accent/30 bg-tint p-4 text-sm text-slate-700">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-accent-text">Next move</div>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5">{move.map((m) => <li key={m}>{m}</li>)}</ul>
       </div>
 
       <div className="mt-4 space-y-3">

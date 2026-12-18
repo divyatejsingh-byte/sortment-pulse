@@ -130,6 +130,7 @@ See the table in PROCESS.md. Notes: `test:security` has 79 checks and no network
 
 Newest first. One to three lines per pushed change: date, what, why. Keep it free of secrets and personal data.
 
+- 2026-12-18: Attack order gets a **Next move** summary and a **Download CSV** (`nextMove`, `attackCsv` in `lib/sector-opportunity.ts`, formula-safe via `lib/csv.ts`); the pay-back check can prefill from the logged experiment totals.
 - 2026-12-18: Advisor feedback, part 2 (Step 02 opportunity map): a persona-layered **touch plan** per industry, an **experiment log** (learning loop: new additive table `Experiment`, route `/api/experiments`, `lib/experiments.ts`, `lib/experiment-stats.ts`; counts typed in by a person, nothing sent) and a **funnel pay-back check** (`lib/unit-economics.ts`, inputs start as the advisor's example). `npm run test:experiments`.
 - 2026-12-18: Opportunity map gets an **Attack order** (`lib/sector-opportunity.ts`, `app/AttackOrder.tsx`, `npm run test:attack`) from the Dec 4 advisor call: per industry a red/amber/grey verdict, Census firm count, where the revenue sits (top-20% share), ability-to-pay by size band with a start band, IT-buyer flag, "no competition" shown as a demand risk, and a strategy to test. Only accounting and law have Census counts; others say "not sized". Revenue pool and can-pay are modelled (thresholds in `ASSUMPTIONS`); IT-buyer is an analyst hypothesis.
 

@@ -3,6 +3,8 @@
 import susb from "./data/susb-2021.json";
 import { BRACKETS, DEFAULT_ASSUMPTIONS, type SectorId } from "./us-market-sizing";
 import type { NicheResult } from "../config/industry-map";
+import { csvCell } from "./csv";
+import type { IndustryLearning } from "./experiment-stats";
 
 /** Every modelled threshold in one place. Change here, the screen and the docs follow. */
 export const ASSUMPTIONS = {
@@ -133,4 +135,28 @@ export function attackOrder(niches: NicheResult[], factors: readonly { label: st
     return { niche: n, census, itBuyer, risks, score, verdict, hypothesis: parts.join(" "), touches: touchPlan(itBuyer) };
   });
   return rows.sort((a, b) => b.score - a.score || b.niche.fitScore - a.niche.fitScore);
+}
+
+const LABEL: Record<Verdict, string> = { attack: "Attack first", test: "Test next", hold: "Hold" };
+
+/** Up to three plain sentences on what to do now: the best industry, the main risk to clear, and whether anything has been logged yet. */
+export function nextMove(rows: AttackRow[], learned: Record<string, IndustryLearning> = {}): string[] {
+  const top = rows.find((r) => r.verdict === "attack") ?? rows.find((r) => r.verdict === "test");
+  if (!top) return ["No industry clears the bar yet. Refresh the competitors, or add a Census count for the industries you care about."];
+  const name = top.niche.label;
+  const out = [`${top.verdict === "attack" ? "Go first at" : "Best candidate to test:"} ${name} (score ${top.score}).${top.census?.entry ? ` Start with ${top.census.entry.label} firms.` : ""}`];
+  if (top.risks.length) out.push(`Clear this first: ${top.risks[0]}`);
+  const l = learned[top.niche.key];
+  out.push(!l ? `Nothing is logged for ${name} yet. Add an experiment below so the next round starts from evidence.` : l.enough ? `Logged so far: ${l.sent} sent, ${l.replies} replied. Compare it with the other industries before widening.` : `Only ${l.sent} messages logged, which is too early to judge. Keep going before you decide.`);
+  return out;
+}
+
+/** The attack order as CSV text (formula-safe). Percentages are formatted, nothing is invented: unsized industries stay blank. */
+export function attackCsv(rows: AttackRow[]): string {
+  const head = ["Rank", "Industry", "Verdict", "Score", "Opportunity", "Fit", "Tracked competitors", "US firms with 20+ staff (Census)", "Largest 20% hold (modelled)", "Start band (modelled)", "IT buyer (hypothesis)", "Risks", "Strategy to test"];
+  const lines = rows.map((r, i) => [
+    String(i + 1), r.niche.label, LABEL[r.verdict], String(r.score), String(r.niche.opportunity), String(r.niche.fitScore), String(r.niche.present.length),
+    r.census ? String(r.census.firms20) : "", r.census ? `${Math.round(r.census.topShare * 100)}%` : "", r.census?.entry?.label ?? "", r.itBuyer, r.risks.join(" | "), r.hypothesis,
+  ].map(csvCell).join(","));
+  return [head.map(csvCell).join(","), ...lines].join("\n");
 }

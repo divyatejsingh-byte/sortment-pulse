@@ -114,7 +114,7 @@ export default function OpportunityMap({ competitors, onFilterVertical, searches
 
       <AttackOrder niches={niches} learned={exp.learned} />
       <ExperimentLog rows={exp.rows} error={exp.error} reload={exp.reload} />
-      <UnitEconomics />
+      <UnitEconomics logged={Object.values(exp.learned).reduce((a, l) => ({ sent: a.sent + l.sent, calls: a.calls + l.calls, deals: a.deals + l.deals }), { sent: 0, calls: 0, deals: 0 })} />
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1.25fr_1fr]">
         <div className="rounded-2xl border bg-surface p-2">
